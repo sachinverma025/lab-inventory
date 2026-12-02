@@ -1,0 +1,2 @@
+bottle>=0.13
+pywebview>=6.0

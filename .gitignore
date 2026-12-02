@@ -1,0 +1,26 @@
+# Inventory database, photos, backups, and runtime logs (NEVER upload user data)
+data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+
+# Exported spreadsheets
+*.xlsx
+*.csv
+
+# Python cache / virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# IDE / OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
