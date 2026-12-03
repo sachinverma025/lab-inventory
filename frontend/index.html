@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1d63db" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- "Install app" / Add to Home screen: name, icons, opens without the browser bar -->
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Lab Inventory</title>
+    <!-- Applies the saved theme before React loads (no white flash). A file, not inline, so the strict CSP allows it. -->
+    <script src="/theme.js"></script>
+  </head>
+  <body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.egg-info/
+build/
+
+# Node
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Local data and secrets (never commit these)
+.env
+data/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+.git/
+backend/tests/
+*.md

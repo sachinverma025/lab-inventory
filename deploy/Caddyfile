@@ -1,0 +1,6 @@
+# Caddy gets and renews a free Let's Encrypt certificate for $DOMAIN by itself.
+# Point your domain's DNS A record at the server first.
+{$DOMAIN} {
+	encode gzip
+	reverse_proxy app:8000
+}

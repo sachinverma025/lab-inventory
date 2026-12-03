@@ -1,0 +1,62 @@
+# Lab Inventory: app + Postgres (+ optional Caddy for automatic HTTPS).
+#
+#   cp .env.example .env        # then edit the passwords / domain
+#   docker compose up -d        # app on http://SERVER_IP:8000
+#   docker compose --profile https up -d   # adds Caddy: https://your-domain
+#
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: labinv
+      POSTGRES_USER: labinv
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U labinv -d labinv"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # No "ports:" on purpose: the database is reachable only from the app container.
+
+  app:
+    build: .
+    image: lab-inventory:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LABINV_DATABASE_URL: postgresql+psycopg://labinv:${POSTGRES_PASSWORD}@db:5432/labinv
+      LABINV_COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      LABINV_ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      LABINV_AUTO_BACKUP_HOURS: ${AUTO_BACKUP_HOURS:-24}
+      LABINV_KEEP_BACKUPS: ${KEEP_BACKUPS:-30}
+      # Whose X-Forwarded-For to trust for the real client IP (shown in sessions/audit).
+      # With Caddy set it to "*" in .env AND set APP_BIND=127.0.0.1 so only Caddy can reach the app.
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
+    volumes:
+      - appdata:/data          # photos + backups
+    ports:
+      - "${APP_BIND:-0.0.0.0}:${APP_PORT:-8000}:8000"
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on: [app]
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+
+volumes:
+  pgdata:
+  appdata:
+  caddydata:
