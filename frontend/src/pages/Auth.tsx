@@ -66,8 +66,8 @@ export function LoginPage() {
 
 /** Runs once, on a brand-new install: creates the first admin account. */
 export function SetupPage() {
-  const { refresh } = useAuth();
-  const [f, setF] = useState({ lab_name: "Electronics Lab", full_name: "", username: "admin", password: "", confirm: "", seed_starter: true });
+  const { refresh, status } = useAuth();
+  const [f, setF] = useState({ lab_name: "Electronics Lab", full_name: "", username: "admin", password: "", confirm: "", seed_starter: true, setup_code: "" });
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
@@ -92,6 +92,11 @@ export function SetupPage() {
   return (
     <AuthShell title="Welcome! Let's set up" subtitle="Create the first admin account. This page only appears once.">
       <form onSubmit={submit} className="space-y-3">
+        {status?.setup_code_required && (
+          <Field label="Setup code" hint="The LABINV_SETUP_CODE value from the app's settings on Vercel.">
+            <Input autoComplete="off" value={f.setup_code} onChange={(e) => set("setup_code")(e.target.value)} required />
+          </Field>
+        )}
         <Field label="Lab name">
           <Input value={f.lab_name} onChange={(e) => set("lab_name")(e.target.value)} />
         </Field>

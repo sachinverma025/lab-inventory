@@ -36,6 +36,7 @@ class SetupIn(Body):
     email: str = Field(default="", max_length=200)
     lab_name: str = Field(default="", max_length=120)
     seed_starter: bool = True  # starter CON/ELC/MEC/SCR item codes + NR4 / NR4+4 / NR8 BOMs
+    setup_code: str = Field(default="", max_length=200)  # only checked when LABINV_SETUP_CODE is set
 
 
 class UserCreate(Body):

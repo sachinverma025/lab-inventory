@@ -159,6 +159,22 @@ docker compose up -d --build     # migrations apne aap chalti hain
 
 ---
 
+## Online chalao: Supabase + Vercel (bina server ke)
+
+Poori step-by-step guide (bilkul naye insaan ke liye, AI ko dene layak): **[DEPLOY_SUPABASE_VERCEL.md](DEPLOY_SUPABASE_VERCEL.md)**.
+
+Short mein: Supabase mein project banao (Mumbai region), Vercel pe ye repo import karo, aur Vercel ke Environment Variables mein ye daalo:
+
+| Variable | Kya |
+|---|---|
+| `LABINV_DATABASE_URL` | Supabase > Connect > **Transaction pooler** (port 6543) wali string |
+| `LABINV_SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `LABINV_SUPABASE_SECRET_KEY` | Supabase > API Keys > secret key (`sb_secret_...`) |
+| `LABINV_SETUP_CODE` | Pehla admin banate waqt ye code lagega |
+| `CRON_SECRET` | Roz raat 2 baje (IST) ka auto-backup isse protected hai |
+
+Vercel pe app serverless mode mein chalta hai: photos aur backups Supabase Storage (private bucket) mein, migrations pehli request pe, aur `/api/health` batata hai ki database/storage sahi jude hain.
+
 ## Purane app ka data laana
 
 **Tareeka 1: app se (aasaan).** Admin login → **Import & backup** → *Bring over data from the old app*.
@@ -214,6 +230,9 @@ Tests purane app ka behaviour bhi check karte hain: code numbering, stock maths,
 | `LABINV_MAX_FAILED_LOGINS` / `LABINV_LOCKOUT_MINUTES` | `8` / `15` | Galat password lockout |
 | `LABINV_AUTO_BACKUP_HOURS` / `LABINV_KEEP_BACKUPS` | `24` / `30` | Auto backup (0 = band) |
 | `LABINV_MAX_PHOTO_MB` / `LABINV_MAX_IMPORT_MB` | `10` / `25` | Upload limits |
+| `LABINV_SUPABASE_URL` / `LABINV_SUPABASE_SECRET_KEY` | | Set ho to photos/backups Supabase Storage mein (`LABINV_SUPABASE_BUCKET`, default `lab-inventory`) |
+| `LABINV_SETUP_CODE` | | Set ho to pehla admin banane ke liye ye code chahiye |
+| `CRON_SECRET` | | `/api/cron/backup` ke liye (Vercel cron) |
 
 Lab name, currency, units, label footer aur "negative stock allow" app ke **Settings** page se badalte hain.
 

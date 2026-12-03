@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "buildCommand": "cd frontend && npm ci && npm run build",
+  "regions": ["bom1"],
+  "functions": {
+    "main.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{frontend/node_modules/**,frontend/src/**,frontend/public/**,backend/tests/**,deploy/**,**/__pycache__/**,data/**}"
+    }
+  },
+  "crons": [
+    { "path": "/api/cron/backup", "schedule": "30 20 * * *" }
+  ]
+}

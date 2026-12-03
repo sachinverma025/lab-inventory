@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { ArchiveRestore, Archive, ArrowDownToLine, ArrowUpFromLine, Camera, ImageOff, Pencil, Printer, Trash2 } from "lucide-react";
 import { api } from "../lib/api";
+import { photoForm } from "../lib/image";
 import { useAuth } from "../lib/auth";
 import { useAction } from "../lib/hooks";
 import { useToast } from "../lib/toast";
@@ -28,12 +29,9 @@ export function ItemPage() {
     ok: (i) => (i.is_active ? "Item restored." : "Item retired. Its history is kept and its code won't be reused."),
     onDone: () => setConfirmRetire(false),
   });
-  const upload = useAction((file: File) => {
-    const form = new FormData();
-    form.append("file", file);
-    return api.upload<Item>(`${path}/photo`, form);
-  }, { ok: "Photo saved." });
-  const pasteUpload = useAction((dataUrl: string) => api.post<Item>(`${path}/photo-data`, { data_url: dataUrl }), { ok: "Photo pasted." });
+  const upload = useAction(async (file: File) => api.upload<Item>(`${path}/photo`, await photoForm(file)), { ok: "Photo saved." });
+  // A pasted screenshot goes up the same way as a picked file (shrunk first if it's big).
+  const pasteUpload = useAction(async (file: File) => api.upload<Item>(`${path}/photo`, await photoForm(file)), { ok: "Photo pasted." });
   const removePhoto = useAction(() => api.del<Item>(`${path}/photo`), { ok: "Photo removed." });
 
   // Ctrl+V a screenshot / copied image anywhere on this page = set it as the item photo (like the old app).
@@ -48,10 +46,7 @@ export function ItemPage() {
       const file = Array.from(e.clipboardData?.items ?? []).find((i) => i.type.startsWith("image/"))?.getAsFile();
       if (!file) return;
       e.preventDefault();
-      const reader = new FileReader();
-      reader.onload = () => pasteRef.current(String(reader.result));
-      reader.onerror = () => toast("Couldn't read the pasted image.", "error");
-      reader.readAsDataURL(file);
+      pasteRef.current(file);
     };
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);

@@ -19,6 +19,7 @@ export interface User {
 
 export interface AuthStatus {
   needs_setup: boolean;
+  setup_code_required?: boolean;
   lab_name: string;
   user: User | null;
   csrf_token: string | null;

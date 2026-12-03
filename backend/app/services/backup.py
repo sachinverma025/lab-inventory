@@ -15,7 +15,6 @@ import json
 import re
 import zipfile
 from decimal import Decimal
-from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Boolean, Date, DateTime, Numeric, delete, select, text
@@ -23,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..errors import DomainError, NotFound
+from ..storage import StoredFile, get_storage
 from ..models import (
     Bom,
     BomItem,
@@ -86,53 +86,68 @@ def _safe_reason(reason: str) -> str:
 
 
 def create_backup(db: Session, user: User | None, reason: str = "manual") -> dict[str, Any]:
+    """Build the zip in memory and hand it to storage (local folder or Supabase).
+
+    In memory, because a Vercel function has no disk to keep it on. Lab data is
+    small (photos are already shrunk to WebP), so this stays a few MB at most.
+    """
     settings = get_settings()
+    store = get_storage()
+    existing = {f.name for f in store.list("backups")}
     name = f"backup_{dt.datetime.now():%Y%m%d_%H%M%S}{_safe_reason(reason)}.zip"
-    target = settings.backups_dir / name
     n = 1
-    while target.exists():  # two backups in the same second
+    while name in existing:  # two backups in the same second
         name = f"backup_{dt.datetime.now():%Y%m%d_%H%M%S}{_safe_reason(reason + str(n))}.zip"
-        target = settings.backups_dir / name
         n += 1
     snap = snapshot(db)
-    tmp = target.with_suffix(".part")
-    with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("data.json", json.dumps(snap, ensure_ascii=False))
         photos = {row["photo_path"] for row in snap["data"]["items"] if row.get("photo_path")}
         for photo in sorted(photos):
-            p = settings.photos_dir / Path(photo).name
-            if p.is_file():
-                zf.write(p, f"photos/{p.name}")
-    tmp.replace(target)  # atomic: a half-written file is never listed
+            try:
+                zf.writestr(f"photos/{photo}", store.get(f"photos/{photo}"))
+            except (NotFound, ValueError):
+                pass  # the item points at a photo that's gone; back up the rest
+    data = buf.getvalue()
+    store.put(f"backups/{name}", data, "application/zip")
     if user is not None or reason != "auto":
         audit.record(db, user, "backup.create", "backup", name)
     prune(settings.keep_backups)
-    return _info(target)
+    return {"name": name, "size": len(data), "created_at": dt.datetime.now().isoformat(timespec="seconds")}
 
 
-def _info(p: Path) -> dict[str, Any]:
-    st = p.stat()
-    return {"name": p.name, "size": st.st_size, "created_at": dt.datetime.fromtimestamp(st.st_mtime).isoformat(timespec="seconds")}
+def _info(f: StoredFile) -> dict[str, Any]:
+    return {"name": f.name, "size": f.size, "created_at": f.modified.isoformat(timespec="seconds")}
 
 
 def list_backups() -> list[dict[str, Any]]:
-    d = get_settings().backups_dir
-    files = [p for p in d.iterdir() if p.is_file() and NAME_RE.match(p.name)]
-    return [_info(p) for p in sorted(files, key=lambda p: p.name, reverse=True)]
+    files = [f for f in get_storage().list("backups") if NAME_RE.match(f.name)]
+    return [_info(f) for f in sorted(files, key=lambda f: f.name, reverse=True)]
 
 
-def backup_path(name: str) -> Path:
+def _key(name: str) -> str:
     if not NAME_RE.match(name or ""):
         raise NotFound("Backup not found.")
-    p = get_settings().backups_dir / name
-    if not p.is_file():
-        raise NotFound("Backup not found.")
-    return p
+    return f"backups/{name}"
+
+
+def backup_bytes(name: str) -> bytes:
+    try:
+        return get_storage().get(_key(name))
+    except NotFound:
+        raise NotFound("Backup not found.") from None
+
+
+def backup_download_url(name: str) -> str | None:
+    """Signed link for Supabase; None means "stream backup_bytes() yourself"."""
+    return get_storage().download_url(_key(name), name)
 
 
 def delete_backup(db: Session, user: User | None, name: str) -> dict[str, Any]:
-    p = backup_path(name)
-    p.unlink()
+    if name not in {b["name"] for b in list_backups()}:
+        raise NotFound("Backup not found.")
+    get_storage().delete(_key(name))
     audit.record(db, user, "backup.delete", "backup", name)
     return {"deleted": name}
 
@@ -140,10 +155,11 @@ def delete_backup(db: Session, user: User | None, name: str) -> dict[str, Any]:
 def prune(keep: int) -> None:
     if keep <= 0:
         return
+    store = get_storage()
     for info in list_backups()[keep:]:
         try:
-            (get_settings().backups_dir / info["name"]).unlink()
-        except OSError:
+            store.delete(f"backups/{info['name']}")
+        except Exception:  # pruning is housekeeping; never fail a backup over it
             pass
 
 
@@ -201,16 +217,15 @@ def restore_snapshot(db: Session, user: User | None, snap: dict[str, Any], photo
         counts[table.name] = len(rows)
     db.flush()
     fix_sequences(db)
-    pdir = get_settings().photos_dir
+    store = get_storage()
     for name, content in photos.items():
-        (pdir / name).write_bytes(content)
+        store.put(f"photos/{name}", content, "image/webp" if name.endswith(".webp") else "application/octet-stream")
     audit.record(db, user, "backup.restore", "backup", snap.get("created_at", ""), counts=counts)
     return {"restored": counts, "photos": len(photos)}
 
 
 def restore_backup(db: Session, user: User | None, name: str) -> dict[str, Any]:
-    p = backup_path(name)
-    snap, photos = read_backup_bytes(p.read_bytes())
+    snap, photos = read_backup_bytes(backup_bytes(name))
     create_backup(db, user, "pre_restore")  # safety net: restoring can always be undone
     return restore_snapshot(db, user, snap, photos)
 

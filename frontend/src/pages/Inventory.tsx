@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Archive, Camera, Download, ImageOff, Minus, Pencil, Plus, Tag, X } from "lucide-react";
 import { api, download } from "../lib/api";
+import { photoForm } from "../lib/image";
 import { useAuth } from "../lib/auth";
 import { useAction, useCoding, useItems, useSettings } from "../lib/hooks";
 import type { Bom, Item } from "../lib/types";
@@ -257,9 +258,7 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
         saved = await api.post<Item>("/items", body);
       }
       if (photo) {
-        const form = new FormData();
-        form.append("file", photo);
-        saved = await api.upload<Item>(`/items/${encodeURIComponent(saved.item_code)}/photo`, form);
+        saved = await api.upload<Item>(`/items/${encodeURIComponent(saved.item_code)}/photo`, await photoForm(photo));
       }
       return saved;
     },

@@ -1,6 +1,7 @@
 """/api/auth, /api/me, /api/users, /api/audit"""
 from __future__ import annotations
 
+import hmac
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -11,6 +12,7 @@ from .. import schemas
 from ..config import get_settings
 from ..database import get_db
 from ..deps import Ctx, admin, any_user, check_origin
+from ..errors import DomainError
 from ..models import AuditLog
 from ..security import CSRF_COOKIE, SESSION_COOKIE
 from ..services import auth, settings_service
@@ -47,6 +49,7 @@ def status(request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
     db.commit()
     return {
         "needs_setup": auth.needs_setup(db),
+        "setup_code_required": bool(get_settings().setup_code),
         "lab_name": settings_service.get(db, "lab_name"),
         "user": auth.user_dict(sess.user) if sess else None,
         "csrf_token": sess.csrf_token if sess else None,
@@ -57,6 +60,10 @@ def status(request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
 def setup(body: schemas.SetupIn, request: Request, response: Response, db: Session = Depends(get_db)) -> dict[str, Any]:
     check_origin(request)
     data = body.data()
+    code = get_settings().setup_code
+    given = str(data.pop("setup_code", "") or "")
+    if code and not hmac.compare_digest(given.strip().encode(), code.strip().encode()):
+        raise DomainError("Wrong setup code. It's the LABINV_SETUP_CODE value set in Vercel.", status_code=403)
     lab_name = data.pop("lab_name", "")
     seed = data.pop("seed_starter", True)
     auth.setup_first_admin(db, data)

@@ -6,7 +6,7 @@ import re
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 
 from .. import schemas
 from ..config import get_settings
@@ -104,10 +104,11 @@ def delete_photo(code: str, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
 
 
 @router.get("/photos/{filename}")
-def get_photo(filename: str, ctx: Ctx = Depends(any_user)) -> FileResponse:
+def get_photo(filename: str, ctx: Ctx = Depends(any_user)) -> Response:
     # Photos are behind login too (they can show lab layout / equipment).
-    path = inventory.resolve_photo_path(filename)
-    return FileResponse(path, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400"})
+    # File names are unique per upload, so the browser may cache them for a day.
+    data = inventory.read_photo(filename)
+    return Response(data, media_type="image/webp", headers={"Cache-Control": "private, max-age=86400"})
 
 
 # --------------------------------------------------------------------------- item coding system

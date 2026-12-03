@@ -12,7 +12,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -54,11 +54,41 @@ def _auto_backup_loop(stop: threading.Event) -> None:
             log.exception("automatic backup failed")
 
 
+# Serverless (Vercel) start-up state. A function can't be trusted to run a
+# start-up hook and keep running, so there we prepare lazily, on the first
+# request, and try again on the next one if the database wasn't reachable.
+_ready = False
+_ready_lock = threading.Lock()
+
+
+def _prepare_serverless() -> str | None:
+    """Returns None when the app can serve, else a plain-English reason."""
+    global _ready
+    if _ready:
+        return None
+    problems = get_settings().setup_problems()
+    if problems:
+        return "Setup incomplete. In Vercel > Settings > Environment Variables: " + " | ".join(problems)
+    with _ready_lock:
+        if not _ready:
+            try:
+                upgrade_db()
+            except Exception as exc:  # most often a wrong LABINV_DATABASE_URL / password
+                log.exception("database migration failed")
+                return f"Can't prepare the database ({type(exc).__name__}). Check LABINV_DATABASE_URL and the database password."
+            _ready = True
+    return None
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings = get_settings()
+    if settings.serverless:
+        yield  # see _prepare_serverless(); no background thread on Vercel (Vercel Cron does backups)
+        return
     upgrade_db()  # create / migrate tables (Alembic) before serving requests
     stop = threading.Event()
-    if get_settings().auto_backup_hours > 0:
+    if settings.auto_backup_hours > 0:
         threading.Thread(target=_auto_backup_loop, args=(stop,), daemon=True, name="auto-backup").start()
     yield
     stop.set()
@@ -96,6 +126,22 @@ async def unexpected(_req: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": "Something went wrong on the server. Nothing was saved."}, status_code=500)
 
 
+# --------------------------------------------------------------------------- serverless start-up
+
+
+@app.middleware("http")
+async def serverless_ready(request: Request, call_next):
+    if get_settings().serverless and not request.url.path.startswith("/assets/"):
+        from starlette.concurrency import run_in_threadpool
+
+        problem = await run_in_threadpool(_prepare_serverless)
+        if problem:
+            if request.url.path.startswith("/api/"):
+                return JSONResponse({"detail": problem}, status_code=503)
+            return PlainTextResponse("Lab Inventory is not ready yet.\n\n" + problem, status_code=503)
+    return await call_next(request)
+
+
 # --------------------------------------------------------------------------- security headers
 
 
@@ -124,7 +170,18 @@ for r in (auth.router, inventory.router, stock.router, purchasing.router, data.r
 
 @app.get("/api/health", tags=["meta"])
 def health() -> dict[str, str]:
-    return {"status": "ok", "version": __version__}
+    # Handy after a deploy: shows which database and storage the app is using
+    # (never any secrets).
+    from .database import get_engine
+
+    s = get_settings()
+    return {
+        "status": "ok",
+        "version": __version__,
+        "database": get_engine().dialect.name,
+        "storage": s.storage_backend,
+        "mode": "serverless" if s.serverless else "server",
+    }
 
 
 @app.api_route("/api/{rest:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"], include_in_schema=False)

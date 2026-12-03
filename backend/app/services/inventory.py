@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import io
+import re
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -18,6 +19,7 @@ from sqlalchemy.orm import Session
 from ..config import get_settings
 from ..errors import Conflict, DomainError, NotFound
 from ..models import Bom, BomItem, Category, Item, Prefix, Transaction, User
+from ..storage import get_storage
 from . import audit
 from .common import (
     CATEGORY_RE,
@@ -456,7 +458,7 @@ def set_active(db: Session, user: User | None, code: str, active: bool) -> dict[
 PHOTO_MAX_DIM = 1600
 
 
-def save_photo(db: Session, user: User | None, code: str, raw: bytes, photos_dir: Path | None = None) -> dict[str, Any]:
+def save_photo(db: Session, user: User | None, code: str, raw: bytes) -> dict[str, Any]:
     """Validate an uploaded image with Pillow, shrink it and store it as WebP.
 
     Re-encoding (instead of saving the bytes as-is) strips EXIF/GPS metadata and
@@ -484,49 +486,50 @@ def save_photo(db: Session, user: User | None, code: str, raw: bytes, photos_dir
     except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
         raise DomainError("That file isn't a readable image.") from None
 
-    pdir = photos_dir or settings.photos_dir
-    pdir.mkdir(parents=True, exist_ok=True)
     safe = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in item.item_code)
     stamp = dt.datetime.now().strftime("%Y%m%d%H%M%S%f")
     filename = f"{safe}_{stamp}.webp"
-    (pdir / filename).write_bytes(buf.getvalue())
+    get_storage().put(f"photos/{filename}", buf.getvalue(), "image/webp")
 
     old = item.photo_path
     item.photo_path = filename
     db.flush()
     audit.record(db, user, "item.photo", "item", item.item_code)
     if old and old != filename:
-        remove_photo_file(old, pdir)
+        remove_photo_file(old)
     return item_row(db, item)
 
 
-def delete_photo(db: Session, user: User | None, code: str, photos_dir: Path | None = None) -> dict[str, Any]:
+def delete_photo(db: Session, user: User | None, code: str) -> dict[str, Any]:
     item = get_item(db, code)
     old = item.photo_path
     item.photo_path = ""
     db.flush()
     if old:
-        remove_photo_file(old, photos_dir or get_settings().photos_dir)
+        remove_photo_file(old)
     audit.record(db, user, "item.photo_delete", "item", item.item_code)
     return item_row(db, item)
 
 
-def remove_photo_file(filename: str, photos_dir: Path) -> None:
-    target = (photos_dir / filename).resolve()
+PHOTO_NAME_RE = re.compile(r"^[A-Za-z0-9_\-]{1,180}\.(webp|jpg|jpeg|png)$")
+
+
+def remove_photo_file(filename: str) -> None:
+    if not PHOTO_NAME_RE.match(filename or ""):
+        return
     try:
-        if target.parent == photos_dir.resolve() and target.is_file():
-            target.unlink()
-    except OSError:
+        get_storage().delete(f"photos/{filename}")
+    except Exception:  # an orphaned old photo is harmless; never fail the save over it
         pass
 
 
-def resolve_photo_path(filename: str) -> Path:
-    pdir = get_settings().photos_dir.resolve()
-    name = Path(filename).name
-    target = (pdir / name).resolve()
-    if name != filename or target.parent != pdir or not target.is_file():
+def read_photo(filename: str) -> bytes:
+    if not PHOTO_NAME_RE.match(filename or ""):
         raise NotFound("Photo not found.")
-    return target
+    try:
+        return get_storage().get(f"photos/{filename}")
+    except NotFound:
+        raise NotFound("Photo not found.") from None
 
 
 # --------------------------------------------------------------------------- item history

@@ -4,10 +4,14 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.responses import FileResponse, Response
+import hmac
+
+from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
+from sqlalchemy.orm import Session
+from fastapi.responses import RedirectResponse, Response
 
 from ..config import get_settings
+from ..database import get_db
 from ..deps import Ctx, admin, any_user, manager
 from ..errors import DomainError
 from ..services import backup, excel, legacy
@@ -104,8 +108,13 @@ def create_backup(ctx: Ctx = Depends(admin)) -> dict[str, Any]:
 
 
 @router.get("/backups/{name}")
-def download_backup(name: str, ctx: Ctx = Depends(admin)) -> FileResponse:
-    return FileResponse(backup.backup_path(name), media_type="application/zip", filename=name)
+def download_backup(name: str, ctx: Ctx = Depends(admin)) -> Response:
+    # On Supabase: send the browser to a 5-minute signed link, so a big zip
+    # downloads straight from storage. On a local disk: stream it ourselves.
+    url = backup.backup_download_url(name)
+    if url:
+        return RedirectResponse(url, status_code=303)
+    return _download(backup.backup_bytes(name), name, "application/zip")
 
 
 @router.post("/backups/{name}/restore")
@@ -129,4 +138,22 @@ async def upload_restore(file: UploadFile = File(...), ctx: Ctx = Depends(admin)
 def delete_backup(name: str, ctx: Ctx = Depends(admin)) -> dict[str, Any]:
     out = backup.delete_backup(ctx.db, ctx.user, name)
     ctx.db.commit()
+    return out
+
+
+# --------------------------------------------------------------------------- scheduled backup (Vercel Cron)
+
+
+@router.get("/cron/backup", include_in_schema=False)
+def cron_backup(request: Request, db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Called once a day by Vercel Cron (see vercel.json). Vercel sends
+    "Authorization: Bearer <CRON_SECRET>"; without the right secret this does nothing."""
+    secret = get_settings().cron_secret
+    sent = request.headers.get("authorization", "")
+    if not secret or not hmac.compare_digest(sent.encode(), f"Bearer {secret}".encode()):
+        raise DomainError("Not allowed.", status_code=401)
+    if backup.is_empty(db):
+        return {"skipped": "nothing to back up yet"}
+    out = backup.create_backup(db, None, "auto")
+    db.commit()
     return out
