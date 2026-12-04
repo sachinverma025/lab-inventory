@@ -50,19 +50,21 @@ export const Button = forwardRef<HTMLButtonElement, BtnProps>(function Button({ 
 // --------------------------------------------------------------------------- form fields
 
 const fieldBase =
-  "w-full rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-[10px] py-[7px] text-[13px] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 disabled:opacity-60";
+  "rounded-[7px] border border-[var(--border)] bg-[var(--surface)] px-[10px] py-[7px] text-[13px] text-[var(--text)] placeholder:text-[var(--muted)] focus:border-[var(--primary)] focus:outline-none focus:ring-2 focus:ring-[#2563eb]/30 disabled:opacity-60";
+
+const hasWidthClass = (c?: string) => !!c && /\bw-(auto|full|\d+|\[)/.test(c);
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
-  return <input ref={ref} className={cx(fieldBase, className)} {...rest} />;
+  return <input ref={ref} className={cx(!hasWidthClass(className) && "w-full", fieldBase, className)} {...rest} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
-  return <textarea ref={ref} className={cx(fieldBase, className)} rows={3} {...rest} />;
+  return <textarea ref={ref} className={cx(!hasWidthClass(className) && "w-full", fieldBase, className)} rows={3} {...rest} />;
 });
 
 export const Select = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(function Select({ className, children, ...rest }, ref) {
   return (
-    <select ref={ref} className={cx(fieldBase, "pr-7", className)} {...rest}>
+    <select ref={ref} className={cx(!hasWidthClass(className) && "w-full", fieldBase, "pr-7", className)} {...rest}>
       {children}
     </select>
   );

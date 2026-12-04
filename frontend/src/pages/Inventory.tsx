@@ -99,7 +99,7 @@ export function InventoryPage() {
             onChange={(e) => setGlobalSearch(e.target.value)}
             className="sm:hidden"
           />
-          <Select value={cat} onChange={(e) => setParam("cat", e.target.value)} className="w-auto">
+          <Select value={cat} onChange={(e) => setParam("cat", e.target.value)} className="w-auto min-w-[165px]">
             <option value="">All Categories ({coding?.categories.length ?? 0})</option>
             {coding?.categories.map((c) => (
               <option key={c.code} value={c.code}>
@@ -108,7 +108,7 @@ export function InventoryPage() {
             ))}
           </Select>
 
-          <Select value={status} onChange={(e) => setParam("status", e.target.value)} className="w-auto">
+          <Select value={status} onChange={(e) => setParam("status", e.target.value)} className="w-auto min-w-[165px]">
             <option value="">All Stock Status</option>
             <option value="ALERTS">Alerts (Low + Out)</option>
             <option value="IN STOCK">IN STOCK</option>
@@ -116,7 +116,7 @@ export function InventoryPage() {
             <option value="OUT OF STOCK">OUT OF STOCK</option>
           </Select>
 
-          <Select value={bom} onChange={(e) => setParam("bom", e.target.value)} className="w-auto" aria-label="Filter by BOM">
+          <Select value={bom} onChange={(e) => setParam("bom", e.target.value)} className="w-auto min-w-[165px]" aria-label="Filter by BOM">
             <option value="">All BOM Usage</option>
             {boms.map((b) => (
               <option key={b.id} value={b.name}>
@@ -129,17 +129,21 @@ export function InventoryPage() {
             Reset Filters
           </Button>
 
-          <Checkbox label="Show retired" checked={showRetired} onChange={setShowRetired} />
+          <div className="whitespace-nowrap">
+            <Checkbox label="Show retired" checked={showRetired} onChange={setShowRetired} />
+          </div>
 
-          <span className="ml-auto text-[12.5px] text-[var(--muted)]">
-            Showing <strong className="text-[var(--text)]">{rows.length}</strong> of {items?.length ?? 0} items
-          </span>
+          <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap">
+            <span className="text-[12.5px] text-[var(--muted)]">
+              Showing <strong className="text-[var(--text)]">{rows.length}</strong> of {items?.length ?? 0} items
+            </span>
 
-          {can("manager") && (
-            <Button size="sm" variant="primary" onClick={() => setEditing("new")}>
-              + Add New Item
-            </Button>
-          )}
+            {can("manager") && (
+              <Button size="sm" variant="primary" onClick={() => setEditing("new")}>
+                + Add New Item
+              </Button>
+            )}
+          </div>
         </div>
 
         {isLoading ? (
@@ -177,7 +181,7 @@ export function InventoryPage() {
                 return (
                   <tr key={x.id} className={cx("hover:bg-[#2563eb]/[0.04]", !x.is_active && "opacity-55")}>
                     <Td className="whitespace-nowrap font-mono font-bold">
-                      <Link to={`/items/${encodeURIComponent(x.item_code)}`} className="text-[var(--primary)] hover:underline">
+                      <Link to={`/items/${encodeURIComponent(x.item_code)}`} className="font-bold text-[var(--text)] hover:text-[var(--primary)] hover:underline">
                         {x.item_code}
                       </Link>
                     </Td>
@@ -218,7 +222,7 @@ export function InventoryPage() {
                     <Td className="text-right">{num(x.total_out)}</Td>
                     <Td className="text-right font-bold">{num(x.current_stock)}</Td>
                     <Td className="text-right">{x.min_stock == null ? "-" : num(x.min_stock)}</Td>
-                    <Td>{x.is_active ? <StatusBadge status={x.stock_status} /> : <Badge>RETIRED</Badge>}</Td>
+                    <Td className="whitespace-nowrap">{x.is_active ? <StatusBadge status={x.stock_status} /> : <Badge>RETIRED</Badge>}</Td>
                     <Td>{x.lab_location || "-"}</Td>
                     <Td>
                       <span className="text-[var(--muted)]">{x.used_in || "-"}</span>
