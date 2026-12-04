@@ -229,21 +229,18 @@ function BomWorkspace({
             </div>
 
             <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--shadow)]">
-              <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">1-Click Production &amp; Print</div>
-              <div className="mt-1.5 flex gap-1.5">
+              <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">1-Click Production</div>
+              <div className="mt-1.5 flex">
                 {can("operator") && (
                   <Button
                     variant="primary"
-                    className="flex-1"
+                    className="w-full"
                     disabled={!bom.items.length}
                     onClick={() => setBuilding(true)}
                   >
                     Build &amp; Deduct {bom.name}
                   </Button>
                 )}
-                <Button variant="outline" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => window.print()} title="Print this BOM">
-                  Print BOM
-                </Button>
               </div>
             </div>
           </div>
@@ -287,6 +284,9 @@ function BomWorkspace({
                     </Button>
                   </>
                 )}
+                <Button size="sm" variant="outline" icon={<Printer className="h-3.5 w-3.5" />} onClick={() => window.print()} title="Print this BOM">
+                  Print BOM
+                </Button>
               </div>
             }
           >
