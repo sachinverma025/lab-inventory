@@ -6,13 +6,15 @@ import { Button, Checkbox, ErrorBox, Field, Input } from "../components/ui";
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-50 to-slate-100 p-4 dark:from-slate-950 dark:to-slate-900">
-      <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+    <div className="flex min-h-screen items-center justify-center bg-[#0f172a] p-4">
+      <div className="w-full max-w-[400px] rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-[0_20px_50px_rgba(0,0,0,0.4)]">
         <div className="mb-5 flex items-center gap-3">
-          <img src="/favicon.svg" alt="" className="h-10 w-10" />
+          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#3b82f6] to-[#1d4ed8] text-[12px] font-extrabold tracking-[0.6px] text-white">
+            CRPA
+          </div>
           <div>
-            <h1 className="text-lg font-bold">{title}</h1>
-            {subtitle && <p className="text-sm text-slate-500">{subtitle}</p>}
+            <h1 className="m-0 text-[17px] font-bold">{title}</h1>
+            {subtitle && <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{subtitle}</p>}
           </div>
         </div>
         {children}
@@ -46,7 +48,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthShell title={status?.lab_name || "Lab Inventory"} subtitle="Sign in to continue">
+    <AuthShell title={status?.lab_name || "Electronics Lab"} subtitle="CRPA Inventory & BOM Suite — Sign in">
       <form onSubmit={submit} className="space-y-3">
         <Field label="Username">
           <Input autoFocus autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required />
@@ -56,15 +58,14 @@ export function LoginPage() {
         </Field>
         <ErrorBox error={error} />
         <Button type="submit" variant="primary" className="w-full" loading={busy}>
-          Sign in
+          Sign In
         </Button>
-        <p className="text-center text-xs text-slate-500">Forgot your password? Ask your lab admin to reset it.</p>
+        <p className="text-center text-[11.5px] text-[var(--muted)]">Forgot your password? Ask your lab admin to reset it.</p>
       </form>
     </AuthShell>
   );
 }
 
-/** Runs once, on a brand-new install: creates the first admin account. */
 export function SetupPage() {
   const { refresh, status } = useAuth();
   const [f, setF] = useState({ lab_name: "Electronics Lab", full_name: "", username: "admin", password: "", confirm: "", seed_starter: true, setup_code: "" });
@@ -90,40 +91,41 @@ export function SetupPage() {
   };
 
   return (
-    <AuthShell title="Welcome! Let's set up" subtitle="Create the first admin account. This page only appears once.">
+    <AuthShell title="Welcome! Let's set up" subtitle="Create the first admin account. This page appears once.">
       <form onSubmit={submit} className="space-y-3">
         {status?.setup_code_required && (
-          <Field label="Setup code" hint="The LABINV_SETUP_CODE value from the app's settings on Vercel.">
+          <Field label="Setup Code" hint="The LABINV_SETUP_CODE value from the app's settings on Vercel.">
             <Input autoComplete="off" value={f.setup_code} onChange={(e) => set("setup_code")(e.target.value)} required />
           </Field>
         )}
-        <Field label="Lab name">
+        <Field label="Lab Name">
           <Input value={f.lab_name} onChange={(e) => set("lab_name")(e.target.value)} />
         </Field>
-        <Field label="Your full name">
+        <Field label="Your Full Name">
           <Input autoFocus value={f.full_name} onChange={(e) => set("full_name")(e.target.value)} placeholder="Shown on every entry you make" />
         </Field>
-        <Field label="Admin username">
+        <Field label="Admin Username">
           <Input autoCapitalize="none" autoComplete="username" value={f.username} onChange={(e) => set("username")(e.target.value)} required />
         </Field>
         <Field label="Password" hint={PASSWORD_HINT}>
           <Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => set("password")(e.target.value)} required />
         </Field>
-        <Field label="Confirm password">
+        <Field label="Confirm Password">
           <Input type="password" autoComplete="new-password" value={f.confirm} onChange={(e) => set("confirm")(e.target.value)} required />
         </Field>
         <Checkbox label="Add starter item codes (CON, ELC, MEC, SCR)" checked={f.seed_starter} onChange={set("seed_starter")} />
-        <p className="text-xs text-slate-500">Have data from the old desktop app? Skip the starter codes and use Import / export → “Old app data” after this.</p>
+        <p className="text-[11.5px] text-[var(--muted)]">
+          Have data from the old desktop app? Skip starter codes and use Import / Export &amp; DB after this.
+        </p>
         <ErrorBox error={error} />
         <Button type="submit" variant="primary" className="w-full" loading={busy}>
-          Create admin & start
+          Create Admin &amp; Start
         </Button>
       </form>
     </AuthShell>
   );
 }
 
-/** Shown when an admin created the account or reset the password. */
 export function ForcePasswordPage() {
   const { user, refresh } = useAuth();
   const qc = useQueryClient();
@@ -152,28 +154,28 @@ export function ForcePasswordPage() {
   return (
     <AuthShell title={`Hi ${user?.display_name}`} subtitle="Please choose your own password before you start.">
       <form onSubmit={submit} className="space-y-3">
-        <Field label="Temporary password (from your admin)">
+        <Field label="Temporary Password (from your admin)">
           <Input type="password" autoComplete="current-password" autoFocus value={cur} onChange={(e) => setCur(e.target.value)} required />
         </Field>
-        <Field label="New password" hint={PASSWORD_HINT}>
+        <Field label="New Password" hint={PASSWORD_HINT}>
           <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
         </Field>
-        <Field label="Confirm new password">
+        <Field label="Confirm New Password">
           <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         </Field>
         <ErrorBox error={error} />
         <Button type="submit" variant="primary" className="w-full" loading={busy}>
-          Save & continue
+          Save &amp; Continue
         </Button>
         <Button
-          variant="ghost"
+          variant="outline"
           className="w-full"
           onClick={async () => {
             await api.post("/auth/logout").catch(() => undefined);
             await refresh();
           }}
         >
-          Log out
+          Log Out
         </Button>
       </form>
     </AuthShell>

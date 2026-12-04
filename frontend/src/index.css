@@ -2,15 +2,98 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --border: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --sidebar-bg: #0f172a;
+  --sidebar-text: #cbd5e1;
+  --sidebar-active: #2563eb;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --emerald: #059669;
+  --emerald-soft: #d1fae5;
+  --emerald-text: #065f46;
+  --amber: #d97706;
+  --amber-soft: #fef3c7;
+  --amber-text: #92400e;
+  --rose: #dc2626;
+  --rose-soft: #fee2e2;
+  --rose-text: #991b1b;
+  --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --radius: 10px;
+}
+
+html.dark {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-2: #1e293b;
+  --border: #273449;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --sidebar-bg: #070b14;
+  --emerald-soft: rgba(5, 150, 105, 0.2);
+  --emerald-text: #6ee7b7;
+  --amber-soft: rgba(217, 119, 6, 0.22);
+  --amber-text: #fcd34d;
+  --rose-soft: rgba(220, 38, 38, 0.22);
+  --rose-text: #fca5a5;
+  --shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13.5px;
+  }
   /* numbers line up in columns */
-  td, .tabular-nums { font-variant-numeric: tabular-nums; }
+  td, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.print-only,
+.print-only-inline {
+  display: none;
 }
 
 /* Printing (BOM sheets, labels, POs): hide the app chrome, keep the content. */
 @media print {
-  body { background: white !important; color: black !important; }
-  .no-print { display: none !important; }
-  @page { margin: 10mm; }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-only-inline {
+    display: inline !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  thead {
+    display: table-header-group;
+  }
+  thead th {
+    position: static !important;
+    background: #f1f5f9 !important;
+    color: #0f172a !important;
+  }
+  tr {
+    page-break-inside: avoid;
+  }
+  @page {
+    margin: 10mm;
+  }
 }

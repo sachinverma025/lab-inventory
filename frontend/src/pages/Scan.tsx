@@ -1,21 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Camera, CameraOff, Search } from "lucide-react";
-import { Button, Card, ErrorBox, Input, PageHeader } from "../components/ui";
+import { Button, Card, ErrorBox, Input } from "../components/ui";
 
-/**
- * Scan a label's QR code (or type a code) to jump to an item.
- *
- * Why BarcodeDetector and no library: Chrome on Android (the phone most lab staff carry) has a built-in,
- * fast detector, so we ship zero extra JavaScript. Where it isn't available (iPhone Safari, Firefox), the
- * phone's own camera app reads our QR codes anyway, because each label holds a normal link to the item page.
- */
+interface Detector {
+  detect(src: CanvasImageSource): Promise<{ rawValue: string }[]>;
+}
+declare global {
+  interface Window {
+    BarcodeDetector?: new (o: { formats: string[] }) => Detector;
+  }
+}
 
-// BarcodeDetector isn't in TypeScript's DOM types yet, so describe the little we use.
-interface Detector { detect(src: CanvasImageSource): Promise<{ rawValue: string }[]> }
-declare global { interface Window { BarcodeDetector?: new (o: { formats: string[] }) => Detector } }
-
-/** Labels hold a URL like https://lab.example.com/items/CON-SMA-001. Pull the code out, or accept a bare code. */
 export function codeFromScan(raw: string): string {
   const text = raw.trim();
   const m = text.match(/\/items\/([^/?#]+)/);
@@ -41,7 +37,6 @@ export function ScanPage() {
         if (!video.current) return;
         video.current.srcObject = stream;
         await video.current.play();
-        // Check a few frames a second: plenty for a person holding a label up, light on the battery.
         while (!stop) {
           const found = await detector.detect(video.current).catch(() => []);
           if (found.length) {
@@ -52,7 +47,13 @@ export function ScanPage() {
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch (e) {
-        setError(new Error(e instanceof DOMException && e.name === "NotAllowedError" ? "Camera permission was denied. Allow it in your browser settings, or type the code below." : "Couldn't start the camera on this device."));
+        setError(
+          new Error(
+            e instanceof DOMException && e.name === "NotAllowedError"
+              ? "Camera permission was denied. Allow it in your browser settings, or type the code below."
+              : "Couldn't start the camera on this device.",
+          ),
+        );
         setRunning(false);
       }
     })();
@@ -68,33 +69,47 @@ export function ScanPage() {
   };
 
   return (
-    <>
-      <PageHeader title="Scan" subtitle="Point the camera at a label, or type the item code" />
-      <div className="mx-auto max-w-md space-y-4">
-        <Card>
-          {supported ? (
-            <>
-              <div className="relative aspect-square overflow-hidden rounded-lg bg-slate-900">
-                <video ref={video} playsInline muted className={running ? "h-full w-full object-cover" : "hidden"} />
-                {running && <div className="pointer-events-none absolute inset-10 rounded-xl border-2 border-white/80" />}
-                {!running && <div className="flex h-full items-center justify-center text-sm text-slate-400">Camera is off</div>}
-              </div>
-              <Button className="mt-3 w-full" variant={running ? "secondary" : "primary"} icon={running ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />} onClick={() => (setError(null), setRunning(!running))}>
-                {running ? "Stop camera" : "Start camera"}
-              </Button>
-            </>
-          ) : (
-            <p className="text-sm text-slate-600 dark:text-slate-300">This browser can't scan inside the app. Open your phone's camera and point it at the label: the QR is a link that opens the item here.</p>
-          )}
-          <div className="mt-3"><ErrorBox error={error} /></div>
-        </Card>
-        <Card title="Type a code">
-          <form onSubmit={go} className="flex gap-2">
-            <Input autoFocus={!supported} autoCapitalize="characters" placeholder="CON-SMA-001" className="font-mono uppercase" value={code} onChange={(e) => setCode(e.target.value)} />
-            <Button type="submit" variant="primary" icon={<Search className="h-4 w-4" />}>Open</Button>
-          </form>
-        </Card>
-      </div>
-    </>
+    <div className="mx-auto max-w-md space-y-4">
+      <Card title="Camera QR / Barcode Scanner">
+        {supported ? (
+          <>
+            <div className="relative aspect-square overflow-hidden rounded-[8px] border border-[var(--border)] bg-[#0f172a]">
+              <video ref={video} playsInline muted className={running ? "h-full w-full object-cover" : "hidden"} />
+              {running && <div className="pointer-events-none absolute inset-10 rounded-xl border-2 border-white/80" />}
+              {!running && <div className="flex h-full items-center justify-center text-[13px] text-[#94a3b8]">Camera is off</div>}
+            </div>
+            <Button
+              className="mt-3 w-full"
+              variant={running ? "outline" : "primary"}
+              icon={running ? <CameraOff className="h-4 w-4" /> : <Camera className="h-4 w-4" />}
+              onClick={() => (setError(null), setRunning(!running))}
+            >
+              {running ? "Stop Camera" : "Start Camera"}
+            </Button>
+          </>
+        ) : (
+          <p className="text-[13px] text-[var(--muted)]">
+            This browser doesn&apos;t support in-app BarcodeDetector. Use your phone&apos;s camera app on any bin label QR code—it opens the item page directly.
+          </p>
+        )}
+        <div className="mt-3"><ErrorBox error={error} /></div>
+      </Card>
+
+      <Card title="Type Item Code">
+        <form onSubmit={go} className="flex gap-2">
+          <Input
+            autoFocus={!supported}
+            autoCapitalize="characters"
+            placeholder="CON-SMA-001"
+            className="font-mono uppercase"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+          />
+          <Button type="submit" variant="primary" icon={<Search className="h-3.5 w-3.5" />}>
+            Open
+          </Button>
+        </form>
+      </Card>
+    </div>
   );
 }

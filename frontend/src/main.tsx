@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { App } from "./App";
 import { AuthProvider } from "./lib/auth";
+import { GlobalSearchProvider } from "./lib/search";
 import { ToastProvider } from "./lib/toast";
 import { ApiError } from "./lib/api";
 import "./index.css";
@@ -27,7 +28,9 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <ToastProvider>
           <AuthProvider>
-            <App />
+            <GlobalSearchProvider>
+              <App />
+            </GlobalSearchProvider>
           </AuthProvider>
         </ToastProvider>
       </BrowserRouter>

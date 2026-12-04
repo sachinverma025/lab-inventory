@@ -1,13 +1,16 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
-  darkMode: "class", // toggled from the top bar, remembered per browser
+  darkMode: "class", // toggled from the sidebar/topbar, remembered per browser
   theme: {
     extend: {
       colors: {
-        brand: { 50: "#eef6ff", 100: "#d9eaff", 500: "#2f7cf6", 600: "#1d63db", 700: "#1a4fb0" },
+        brand: { 50: "#eff6ff", 100: "#dbeafe", 500: "#3b82f6", 600: "#2563eb", 700: "#1d4ed8" },
       },
-      fontFamily: { sans: ["Inter", "system-ui", "Segoe UI", "Roboto", "sans-serif"] },
+      fontFamily: {
+        sans: ['"Segoe UI"', "system-ui", "-apple-system", "sans-serif"],
+        mono: ['"Cascadia Code"', '"Consolas"', "ui-monospace", "SFMono-Regular", "monospace"],
+      },
     },
   },
   plugins: [],
