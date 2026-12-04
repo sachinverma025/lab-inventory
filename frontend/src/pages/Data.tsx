@@ -60,7 +60,13 @@ function Report({ r }: { r: ImportReport }) {
       {r.errors.length > 0 && (
         <details className="mt-2" open={r.errors.length < 6}>
           <summary className="cursor-pointer text-amber-700 dark:text-amber-400">{r.errors.length} row{r.errors.length === 1 ? "" : "s"} skipped</summary>
-          <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs">{r.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
+          <ul className="mt-1 max-h-40 list-disc overflow-y-auto pl-5 text-xs">
+            {r.errors.map((e, i) => (
+              <li key={i}>
+                {typeof e === "string" ? e : `${e.sheet} row ${e.row}: ${e.error}`}
+              </li>
+            ))}
+          </ul>
         </details>
       )}
     </div>

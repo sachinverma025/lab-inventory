@@ -206,6 +206,8 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
   const { data: settings } = useSettings();
   const { data: boms = [] } = useQuery({ queryKey: ["boms"], queryFn: () => api.get<Bom[]>("/boms") });
   const [prefix, setPrefix] = useState("");
+  const [created, setCreated] = useState<Item | null>(null);
+  const current = item ?? created;
   const [f, setF] = useState(() => ({
     item_code: item?.item_code ?? "",
     item_name: item?.item_name ?? "",
@@ -239,8 +241,8 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
 
   useEffect(() => {
     const p = coding?.prefixes.find((x) => x.prefix === prefix);
-    if (p && !item) setF((x) => ({ ...x, item_code: p.next_code }));
-  }, [prefix, coding, item]);
+    if (p && !current) setF((x) => ({ ...x, item_code: p.next_code }));
+  }, [prefix, coding, current]);
 
   const save = useAction(
     async () => {
@@ -250,12 +252,13 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
         bom_qtys: Object.fromEntries(Object.entries(bomQtys).map(([k, v]) => [k, v === "" ? 0 : v])),
       };
       let saved: Item;
-      if (item) {
+      if (current) {
         const { item_code: _c, ...rest } = body;
         void _c;
-        saved = await api.put<Item>(`/items/${encodeURIComponent(item.item_code)}`, rest);
+        saved = await api.put<Item>(`/items/${encodeURIComponent(current.item_code)}`, rest);
       } else {
         saved = await api.post<Item>("/items", body);
+        setCreated(saved);
       }
       if (photo) {
         saved = await api.upload<Item>(`/items/${encodeURIComponent(saved.item_code)}/photo`, await photoForm(photo));
@@ -275,16 +278,16 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
       open
       wide
       onClose={onClose}
-      title={item ? `Edit ${item.item_code}` : "Add item"}
+      title={current ? `Edit ${current.item_code}` : "Add item"}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>
-          <Button type="submit" form="itemform" variant="primary" loading={save.isPending}>{item ? "Save changes" : "Add item"}</Button>
+          <Button type="submit" form="itemform" variant="primary" loading={save.isPending}>{current ? "Save changes" : "Add item"}</Button>
         </>
       }
     >
       <form id="itemform" onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {!item && (
+        {!current && (
           <Field label="Code prefix" hint="Picks the next free code automatically">
             <Select value={prefix} onChange={(e) => setPrefix(e.target.value)}>
               <option value="">Choose…</option>
@@ -292,11 +295,11 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
             </Select>
           </Field>
         )}
-        <Field label="Item code" hint={item ? "Codes can't be changed (they're printed on labels)" : "e.g. CON-SMA-001. Never reused."}>
-          <Input value={f.item_code} onChange={(e) => set("item_code")(e.target.value.toUpperCase())} disabled={!!item} required className="font-mono" />
+        <Field label="Item code" hint={current ? "Codes can't be changed (they're printed on labels)" : "e.g. CON-SMA-001. Never reused."}>
+          <Input value={f.item_code} onChange={(e) => set("item_code")(e.target.value.toUpperCase())} disabled={!!current} required className="font-mono" />
         </Field>
         <Field label="Item name" className="sm:col-span-2">
-          <Input value={f.item_name} onChange={(e) => set("item_name")(e.target.value)} required autoFocus={!!item} />
+          <Input value={f.item_name} onChange={(e) => set("item_name")(e.target.value)} required autoFocus={!!current} />
         </Field>
         <Field label="Manufacturer part no.">
           <Input value={f.mfr_part_no} onChange={(e) => set("mfr_part_no")(e.target.value)} />
@@ -323,13 +326,13 @@ export function ItemForm({ item, onClose, onSaved }: { item: Item | null; onClos
         <div className="sm:col-span-2">
           <div className="mb-1 text-xs font-medium text-slate-600 dark:text-slate-400">Photo</div>
           <div className="flex items-center gap-3">
-            {preview || item?.photo_url ? (
-              <img src={preview ?? item?.photo_url ?? ""} alt="" className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700" />
+            {preview || current?.photo_url ? (
+              <img src={preview ?? current?.photo_url ?? ""} alt="" className="h-16 w-16 rounded-lg border border-slate-200 object-cover dark:border-slate-700" />
             ) : (
               <div className="grid h-16 w-16 place-items-center rounded-lg border border-dashed border-slate-300 text-slate-400 dark:border-slate-700"><ImageOff className="h-5 w-5" /></div>
             )}
             <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800">
-              <Camera className="h-4 w-4" /> {preview || item?.photo_url ? "Change" : "Choose or take photo"}
+              <Camera className="h-4 w-4" /> {preview || current?.photo_url ? "Change" : "Choose or take photo"}
               {/* accept="image/*" without capture: phones offer both camera and gallery */}
               <input type="file" accept="image/*" className="sr-only" onChange={(e) => setPhoto(e.target.files?.[0] ?? null)} />
             </label>

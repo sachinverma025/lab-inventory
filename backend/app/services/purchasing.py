@@ -392,6 +392,7 @@ def receive_po(db: Session, user: User | None, po_id: int, payload: dict[str, An
             },
             record_audit=False,
             locked=True,
+            active_only=False,
         )
         line.qty_received = Decimal(line.qty_received) + qty
         created += 1

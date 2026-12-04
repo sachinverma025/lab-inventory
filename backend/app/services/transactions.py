@@ -65,11 +65,12 @@ def add_transaction(
     entered_by: str | None = None,
     record_audit: bool = True,
     locked: bool = False,
+    active_only: bool = True,
 ) -> Transaction:
     tx_type = clean(payload.get("tx_type")).upper()
     if tx_type not in ("IN", "OUT"):
         raise DomainError("Transaction type must be IN or OUT.")
-    item = get_item(db, payload.get("item_code") or payload.get("item_id") or "", active_only=True)
+    item = get_item(db, payload.get("item_code") or payload.get("item_id") or "", active_only=active_only)
     qty = D(payload.get("quantity"), "Quantity")
     if qty <= 0:
         raise DomainError("Quantity must be greater than 0.")

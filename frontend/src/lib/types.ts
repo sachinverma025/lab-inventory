@@ -288,6 +288,12 @@ export interface PO {
   transactions_created?: number;
 }
 
+export interface ImportErrorRow {
+  sheet: string;
+  row: number;
+  error: string;
+}
+
 export interface ImportReport {
   dry_run: boolean;
   items_added: number;
@@ -296,7 +302,7 @@ export interface ImportReport {
   transactions_skipped_duplicate: number;
   boms_created: string[];
   categories_created: string[];
-  errors: string[];
+  errors: ImportErrorRow[];
 }
 
 export interface LegacyReport {

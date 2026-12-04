@@ -72,6 +72,15 @@ def test_po_partial_receive_and_delete_entry(seeded):
     assert ok(seeded.get("/api/dashboard"))["open_pos"] == 0
 
 
+def test_po_receive_works_if_item_was_retired(seeded):
+    po = ok(seeded.post("/api/purchase-orders", json={"lines": [{"item_code": "CON-GEN-001", "qty_ordered": 5, "unit_price": 10}]}))
+    ok(seeded.post("/api/items/CON-GEN-001/retire"))
+    rcv = ok(seeded.post(f"/api/purchase-orders/{po['id']}/receive", json={}))
+    assert rcv["status"] == "RECEIVED" and rcv["transactions_created"] == 1
+    retired = {x["item_code"]: x for x in ok(seeded.get("/api/items?include_retired=true"))}
+    assert retired["CON-GEN-001"]["current_stock"] == 5
+
+
 def test_po_from_shortages(seeded):
     ok(seeded.put(f"/api/boms/{seeded.demo_bom_id}", json={"planned_qty": 5}))
     shortages = ok(seeded.get("/api/shortages"))
