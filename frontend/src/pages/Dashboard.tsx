@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { Plus } from "lucide-react";
@@ -292,7 +292,7 @@ export function DashboardPage() {
                       </div>
                     </Td>
                     {can("operator") && (
-                      <Td onClick={(e) => e.stopPropagation()}>
+                      <Td onClick={(e: MouseEvent) => e.stopPropagation()}>
                         <Button size="sm" variant="emerald" onClick={() => setRestock(a.item_code)}>
                           +IN
                         </Button>

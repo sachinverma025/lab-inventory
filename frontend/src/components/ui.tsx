@@ -2,7 +2,7 @@
  * Shared UI kit matching the original CRPA desktop/web suite look & feel
  * while staying accessible, dark-mode aware, and mobile-friendly.
  */
-import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TdHTMLAttributes, type TextareaHTMLAttributes, type ThHTMLAttributes } from "react";
 import { Loader2, X, Inbox } from "lucide-react";
 import { cx } from "../lib/format";
 
@@ -203,13 +203,16 @@ export function Table({ children, className }: { children: ReactNode; className?
     </div>
   );
 }
-export const Th = ({ children, className }: { children?: ReactNode; className?: string }) => (
-  <th className={cx("sticky top-0 z-10 whitespace-nowrap border-b border-[var(--border)] bg-[var(--surface-2)] px-[10px] py-[9px] text-left font-bold text-[var(--muted)]", className)}>
+export const Th = ({ children, className, ...rest }: ThHTMLAttributes<HTMLTableCellElement>) => (
+  <th
+    className={cx("sticky top-0 z-10 whitespace-nowrap border-b border-[var(--border)] bg-[var(--surface-2)] px-[10px] py-[9px] text-left font-bold text-[var(--muted)]", className)}
+    {...rest}
+  >
     {children}
   </th>
 );
-export const Td = ({ children, className, colSpan }: { children?: ReactNode; className?: string; colSpan?: number }) => (
-  <td colSpan={colSpan} className={cx("border-b border-[var(--border)] px-[10px] py-[8px] align-middle", className)}>
+export const Td = ({ children, className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) => (
+  <td className={cx("border-b border-[var(--border)] px-[10px] py-[8px] align-middle", className)} {...rest}>
     {children}
   </td>
 );
