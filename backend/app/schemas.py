@@ -203,6 +203,10 @@ class ReceiveLine(Body):
     allow_over: bool = False
 
 
+class MoveItemIn(Body):
+    other_code: str = Field(min_length=1, max_length=60)
+
+
 class ReceiveIn(Body):
     received_date: str | None = Field(default=None, max_length=20)
     lines: list[ReceiveLine] | None = None

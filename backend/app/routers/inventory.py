@@ -58,6 +58,13 @@ def retire_item(code: str, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
     return out
 
 
+@router.post("/items/{code}/move")
+def move_item(code: str, body: schemas.MoveItemIn, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
+    out = inventory.move_item(ctx.db, ctx.user, code, body.other_code)
+    ctx.db.commit()
+    return out
+
+
 @router.post("/items/{code}/restore")
 def restore_item(code: str, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
     out = inventory.set_active(ctx.db, ctx.user, code, True)

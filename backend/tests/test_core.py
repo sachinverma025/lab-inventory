@@ -220,3 +220,28 @@ def test_audit_log_records_changes(seeded):
     actions = {r["action"] for r in rows}
     assert {"item.create", "bom.create", "tx.in", "tx.out", "auth.login"} <= actions
     assert all(r["username"] in ("admin", "system") for r in rows)
+
+
+def test_move_item_up_and_down(seeded, make_user):
+    def order():
+        return [x["item_code"] for x in ok(seeded.get("/api/items"))]
+
+    start = order()
+    assert len(start) >= 3
+    a, b, c = start[0], start[1], start[2]
+
+    # ▲ on the 2nd row swaps it with the 1st
+    ok(seeded.post(f"/api/items/{b}/move", json={"other_code": a}))
+    assert order()[:3] == [b, a, c]
+    # ▼ on (now) 2nd row swaps it with the 3rd
+    ok(seeded.post(f"/api/items/{a}/move", json={"other_code": c}))
+    assert order()[:3] == [b, c, a]
+    # moves are kept and unique positions are used from now on
+    orders = [x["sort_order"] for x in ok(seeded.get("/api/items"))]
+    assert len(set(orders)) == len(orders)
+
+    assert seeded.post(f"/api/items/{a}/move", json={"other_code": a}).status_code == 400
+    assert seeded.post(f"/api/items/{a}/move", json={"other_code": "NOPE-XXX-999"}).status_code == 404
+    op = make_user("operator")
+    assert op.post(f"/api/items/{a}/move", json={"other_code": b}).status_code == 403
+    assert order()[:3] == [b, c, a]
