@@ -30,7 +30,9 @@ from .common import (
     D_opt,
     clean,
     format_code,
+    apply_order,
     money,
+    next_line_order,
     num,
     stock_status,
 )
@@ -409,7 +411,8 @@ def _sync_bom_qtys(db: Session, item: Item, bom_qtys: dict[str, Any]) -> None:
         elif line:
             line.qty_per_unit = qty
         else:
-            db.add(BomItem(bom_id=bom.id, item_id=item.id, qty_per_unit=qty))
+            top = db.scalar(select(func.max(BomItem.sort_order)).where(BomItem.bom_id == bom.id))
+            db.add(BomItem(bom_id=bom.id, item_id=item.id, qty_per_unit=qty, sort_order=next_line_order(top)))
     db.flush()
 
 
@@ -473,6 +476,22 @@ def move_item(db: Session, user: User | None, code: str, other_code: str) -> dic
     db.flush()
     audit.record(db, user, "item.move", "item", item.item_code, swapped_with=other.item_code)
     return item_row(db, item)
+
+
+def reorder_items(db: Session, user: User | None, codes: list[str]) -> dict[str, Any]:
+    """Drag & drop on Inventory Master: `codes` = the rows shown, in their new order."""
+    every = list(db.scalars(select(Item).order_by(Item.sort_order, Item.created_at, Item.item_code)))
+    by_code = {i.item_code.upper(): i for i in every}
+    wanted = []
+    for c in codes:
+        it = by_code.get(str(c).strip().upper())
+        if not it:
+            raise NotFound(f"Item {c} not found.")
+        wanted.append(it)
+    if apply_order(every, wanted):
+        db.flush()
+        audit.record(db, user, "item.reorder", "item", "", count=len(wanted))
+    return {"ok": True, "count": len(wanted)}
 
 
 # --------------------------------------------------------------------------- photos

@@ -173,6 +173,8 @@ class BomItem(Base):
     bom_id: Mapped[int] = mapped_column(ForeignKey("boms.id", ondelete="CASCADE"), index=True)
     item_id: Mapped[int] = mapped_column(ForeignKey("items.id", ondelete="CASCADE"), index=True)
     qty_per_unit: Mapped[Decimal] = mapped_column(Qty)
+    # Position inside this BOM (drag & drop). 0 = not set yet: falls back to inventory order.
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
     bom: Mapped[Bom] = relationship(back_populates="lines")
     item: Mapped[Item] = relationship()

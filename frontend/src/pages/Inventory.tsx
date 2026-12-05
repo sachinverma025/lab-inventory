@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { photoForm } from "../lib/image";
 import { useAuth } from "../lib/auth";
 import { useAction, useCoding, useItems, useSettings } from "../lib/hooks";
 import { useGlobalSearch } from "../lib/search";
+import { useRowDrag } from "../lib/dnd";
 import type { Bom, Item } from "../lib/types";
 import { cx, num } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Confirm, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, StatusBadge, Table, Td, Th } from "../components/ui";
@@ -42,10 +43,9 @@ export function InventoryPage() {
     },
   );
 
-  // ▲/▼: swap with the row above/below as currently shown (filters included).
-  const move = useAction(({ code, other }: { code: string; other: string }) =>
-    api.post<Item>(`/items/${encodeURIComponent(code)}/move`, { other_code: other }),
-  );
+  // Drag & drop and ▲/▼ send the codes of the rows shown, in their new order
+  // (works with filters: hidden items keep their place).
+  const reorder = useAction((codes: string[]) => api.put("/items/order", { codes }));
   const canReorder = can("manager") && sort.key === "sort_order" && sort.dir === 1;
 
   const setParam = (k: string, v: string) => {
@@ -83,6 +83,7 @@ export function InventoryPage() {
       return (typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y))) * sort.dir;
     });
   }, [items, globalSearch, status, cat, bom, sort]);
+  const drag = useRowDrag(rows, (x) => x.item_code, (codes) => reorder.mutateAsync(codes), canReorder);
 
   const sortBy = (key: SortKey) => setSort((s) => ({ key, dir: s.key === key ? (-s.dir as 1 | -1) : 1 }));
   const SortTh = ({ k, children, right }: { k: SortKey; children: string; right?: boolean }) => (
@@ -146,8 +147,8 @@ export function InventoryPage() {
               Showing <strong className="text-[var(--text)]">{rows.length}</strong> of {items?.length ?? 0} items
             </span>
             {can("manager") && !canReorder && (
-              <span className="text-[12px] text-[var(--muted)]" title="▲/▼ buttons only work in the normal list order">
-                (Reset Filters to use ▲/▼)
+              <span className="text-[12px] text-[var(--muted)]" title="Drag and ▲/▼ only work in the normal list order">
+                (Reset Filters to drag / use ▲▼)
               </span>
             )}
 
@@ -171,6 +172,7 @@ export function InventoryPage() {
           <Table className="max-h-[calc(100vh-220px)] overflow-auto">
             <thead>
               <tr>
+                {canReorder && <Th className="no-print w-[30px] px-1" aria-label="Drag to reorder" />}
                 <SortTh k="item_code">Item Code</SortTh>
                 <Th>Photo</Th>
                 <SortTh k="item_name">Item Name</SortTh>
@@ -189,10 +191,18 @@ export function InventoryPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((x, i) => {
+              {drag.ordered.map((x, i) => {
+                const { dragClass, ...dragRow } = drag.rowProps(x);
                 const bomEntries = Object.entries(x.bom_qtys || {}).filter(([, q]) => q > 0);
                 return (
-                  <tr key={x.id} className={cx("hover:bg-[#2563eb]/[0.04]", !x.is_active && "opacity-55")}>
+                  <tr key={x.id} {...dragRow} className={cx("hover:bg-[#2563eb]/[0.04]", !x.is_active && "opacity-55", dragClass)}>
+                    {canReorder && (
+                      <Td className="no-print px-1">
+                        <span {...drag.handleProps(x)} className="flex cursor-grab touch-none items-center justify-center rounded-[4px] py-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] active:cursor-grabbing">
+                          <GripVertical size={16} />
+                        </span>
+                      </Td>
+                    )}
                     <Td className="whitespace-nowrap font-mono font-bold">
                       <Link to={`/items/${encodeURIComponent(x.item_code)}`} className="font-bold text-[var(--text)] hover:text-[var(--primary)] hover:underline">
                         {x.item_code}
@@ -253,8 +263,8 @@ export function InventoryPage() {
                               type="button"
                               title="Move up"
                               aria-label={`Move ${x.item_code} up`}
-                              disabled={i === 0 || move.isPending}
-                              onClick={() => move.mutate({ code: x.item_code, other: rows[i - 1].item_code })}
+                              disabled={i === 0 || drag.busy}
+                              onClick={() => drag.step(x.item_code, -1)}
                               className="rounded-[4px] px-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
                             >
                               <ChevronUp size={15} />
@@ -263,8 +273,8 @@ export function InventoryPage() {
                               type="button"
                               title="Move down"
                               aria-label={`Move ${x.item_code} down`}
-                              disabled={i === rows.length - 1 || move.isPending}
-                              onClick={() => move.mutate({ code: x.item_code, other: rows[i + 1].item_code })}
+                              disabled={i === drag.ordered.length - 1 || drag.busy}
+                              onClick={() => drag.step(x.item_code, 1)}
                               className="rounded-[4px] px-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
                             >
                               <ChevronDown size={15} />

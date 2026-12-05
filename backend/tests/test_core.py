@@ -245,3 +245,49 @@ def test_move_item_up_and_down(seeded, make_user):
     op = make_user("operator")
     assert op.post(f"/api/items/{a}/move", json={"other_code": b}).status_code == 403
     assert order()[:3] == [b, c, a]
+
+
+def test_drag_reorder_items_keeps_hidden_rows_in_place(seeded):
+    def order():
+        return [x["item_code"] for x in ok(seeded.get("/api/items"))]
+
+    a, b, c = order()[:3]
+    # full list: drag c to the top
+    ok(seeded.put("/api/items/order", json={"codes": [c, a, b]}))
+    assert order()[:3] == [c, a, b]
+    # filtered view showing only c and b: swap them, a must not move
+    ok(seeded.put("/api/items/order", json={"codes": [b, c]}))
+    assert order()[:3] == [b, a, c]
+    assert seeded.put("/api/items/order", json={"codes": [a, a]}).status_code == 400
+    assert seeded.put("/api/items/order", json={"codes": ["NOPE-XXX-1"]}).status_code == 404
+
+
+def test_drag_reorder_bom_lines(seeded, make_user):
+    bid = seeded.demo_bom_id
+
+    def lines(bom_id=bid):
+        return [i["item_code"] for i in ok(seeded.get(f"/api/boms/{bom_id}"))["items"]]
+
+    start = lines()
+    assert len(start) == 3
+    new = [start[2], start[0], start[1]]
+    bom = ok(seeded.put(f"/api/boms/{bid}/order", json={"codes": new}))
+    assert [i["item_code"] for i in bom["items"]] == new
+    assert [i["sr"] for i in bom["items"]] == [1, 2, 3]
+    # BOM order is per BOM: inventory order is unchanged
+    inv_order = [x["item_code"] for x in ok(seeded.get("/api/items"))]
+    assert [c for c in inv_order if c in start] == start
+
+    # a newly added line goes to the end of a sorted BOM
+    extra = ok(seeded.post("/api/items", json={"item_code": "CON-GEN-009", "item_name": "Extra", "opening_stock": 5}))
+    ok(seeded.put(f"/api/boms/{bid}/items", json={"item_code": extra["item_code"], "qty_per_unit": 1}))
+    assert lines() == new + [extra["item_code"]]
+
+    # copying a BOM keeps its line order
+    copy = ok(seeded.post("/api/boms", json={"name": "COPY-A", "clone_from": bid}))
+    assert lines(copy["id"]) == new + [extra["item_code"]]
+
+    assert seeded.put(f"/api/boms/{bid}/order", json={"codes": ["NOPE-XXX-1"]}).status_code == 404
+    op = make_user("operator")
+    assert op.put(f"/api/boms/{bid}/order", json={"codes": start}).status_code == 403
+    assert lines() == new + [extra["item_code"]]
