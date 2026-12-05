@@ -51,6 +51,7 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
     retired: list[dict[str, Any]] = []
     max_can_make: int | None = None
     items_short = 0
+    items_blocking = 0  # parts without enough stock for even ONE unit
     for line, item in lines:
         if not item.is_active:
             retired.append(
@@ -68,6 +69,8 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
         max_can_make = can_make if max_can_make is None else min(max_can_make, can_make)
         if shortage > 0:
             items_short += 1
+        if can_make == 0:
+            items_blocking += 1
         items.append(
             {
                 "sr": len(items) + 1,
@@ -82,7 +85,8 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
                 "current_stock": num(current),
                 "shortage": num(shortage),
                 "can_make": can_make,
-                "status": "SHORT" if shortage > 0 else "OK",
+                # SHORT = not enough for the planned qty; NOT ENOUGH = can't make even 1 unit.
+                "status": "SHORT" if shortage > 0 else ("NOT ENOUGH" if can_make == 0 else "OK"),
                 "lab_location": item.lab_location,
                 "unit_price": row["unit_price"],
                 "line_cost": round(float(qty_per) * float(row["unit_price"] or 0), 2),
@@ -101,12 +105,26 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
         "total_bom_items": len(items),
         "bom_items": len(items),
         "items_short": items_short,
+        "items_blocking": items_blocking,
         "max_buildable": 0 if retired else (max_can_make or 0),
         "unit_cost": round(sum(i["line_cost"] for i in items), 2),
-        "status": "RETIRED ITEMS" if retired else ("SHORTAGE" if items_short > 0 else ("READY TO BUILD" if items else "EMPTY")),
+        "status": _bom_status(retired, items, items_short, max_can_make),
         "retired_items": retired,
         "items": items,
     }
+
+
+def _bom_status(retired: list, items: list, items_short: int, max_can_make: int | None) -> str:
+    """READY TO BUILD only when at least one unit can really be built from stock right now."""
+    if retired:
+        return "RETIRED ITEMS"
+    if not items:
+        return "EMPTY"
+    if items_short > 0:
+        return "SHORTAGE"  # not enough for the planned quantity
+    if not max_can_make:
+        return "CAN'T BUILD"  # nothing planned, but some part is missing for even 1 unit
+    return "READY TO BUILD"
 
 
 def list_boms(db: Session) -> list[dict[str, Any]]:

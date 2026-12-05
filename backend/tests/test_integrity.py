@@ -254,3 +254,22 @@ def test_restoring_retired_item_unblocks_build(seeded):
     res = ok(seeded.post(f"/api/boms/{bid}/build", json={"qty": 1}))
     assert res["transactions_created"] == 3
     assert inv(seeded)["CON-GEN-001"]["current_stock"] == 8
+
+
+def test_bom_not_ready_when_one_unit_cannot_be_built(seeded):
+    """Nothing planned, but a part is out of stock: must not say READY TO BUILD."""
+    bid = seeded.demo_bom_id
+    bom = ok(seeded.get(f"/api/boms/{bid}"))  # CON-GEN-001: stock 0, needs 2 per unit
+    assert bom["planned_qty"] == 0 and bom["max_buildable"] == 0
+    assert bom["status"] == "CAN'T BUILD" and bom["items_short"] == 0 and bom["items_blocking"] == 1
+    rows = {i["item_code"]: i["status"] for i in bom["items"]}
+    assert rows == {"CON-GEN-001": "NOT ENOUGH", "ELC-GEN-001": "OK", "MEC-GEN-001": "OK"}
+    # 1 piece is still not enough for one unit (needs 2)
+    ok(seeded.post("/api/transactions", json={"tx_type": "IN", "item_code": "CON-GEN-001", "quantity": 1}))
+    assert ok(seeded.get(f"/api/boms/{bid}"))["status"] == "CAN'T BUILD"
+    ok(seeded.post("/api/transactions", json={"tx_type": "IN", "item_code": "CON-GEN-001", "quantity": 1}))
+    bom = ok(seeded.get(f"/api/boms/{bid}"))
+    assert bom["status"] == "READY TO BUILD" and bom["max_buildable"] == 1 and bom["items_blocking"] == 0
+    # With a plan larger than stock, SHORTAGE still wins
+    ok(seeded.put(f"/api/boms/{bid}", json={"planned_qty": 3}))
+    assert ok(seeded.get(f"/api/boms/{bid}"))["status"] == "SHORTAGE"
