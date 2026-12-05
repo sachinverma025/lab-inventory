@@ -85,7 +85,7 @@ backend/
                      reports, excel, backup, legacy (old app import), auth, audit
     migrations/      Alembic migrations
     cli.py           admin commands
-  tests/             pytest (46 tests, SQLite + Postgres)
+  tests/             pytest (59 tests, SQLite + Postgres)
 frontend/
   src/
     lib/             api client (CSRF), auth, hooks, types, formatting

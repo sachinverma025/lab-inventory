@@ -202,6 +202,16 @@ def list_pos(db: Session, status: str = "") -> list[dict[str, Any]]:
     return [po_dict(po, with_lines=True) for po in db.scalars(q)]
 
 
+def lock_po(db: Session, po_id: int) -> None:
+    """Serialize receipts on one PO: a second receive waits here until the first commits.
+
+    Postgres: SELECT ... FOR UPDATE on the PO row. SQLite needs nothing extra,
+    every transaction already starts with BEGIN IMMEDIATE (see database.py).
+    """
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(PurchaseOrder.id).where(PurchaseOrder.id == po_id).with_for_update())
+
+
 def get_po(db: Session, po_id: int) -> PurchaseOrder:
     po = db.get(PurchaseOrder, po_id)
     if not po:
@@ -336,6 +346,10 @@ def receive_po(db: Session, user: User | None, po_id: int, payload: dict[str, An
     No "lines" -> receive everything that is still pending (original behaviour).
     """
     payload = payload or {}
+    # Lock the PO row BEFORE reading it or its lines. Otherwise two people
+    # receiving the same PO at once would both read qty_received from before the
+    # other's commit and the delivery would be booked into stock twice.
+    lock_po(db, po_id)
     po = get_po(db, po_id)
     if po.status not in ("ORDERED", "PARTIAL", "DRAFT"):
         raise DomainError(f"{po.po_number} is already {po.status.lower()}.")

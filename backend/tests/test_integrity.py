@@ -174,3 +174,83 @@ def test_parallel_po_creation_gets_unique_numbers(seeded, n):
     for t in threads:
         t.join()
     assert len(set(numbers)) == n and all(x.startswith("PO-") for x in numbers), numbers
+
+
+def test_parallel_receive_of_same_po_books_stock_once(seeded):
+    """Two people (or a retry) receiving the same PO at once must not double the stock."""
+    po = ok(seeded.post("/api/purchase-orders", json={"lines": [{"item_code": "CON-GEN-001", "qty_ordered": 7, "unit_price": 3}]}))
+    results: list[int] = []
+    lock = threading.Lock()
+
+    def worker():
+        c = login(TestClient(seeded.app), "admin", ADMIN["password"])
+        r = c.post(f"/api/purchase-orders/{po['id']}/receive", json={})
+        with lock:
+            results.append(r.status_code)
+        c.close()
+
+    threads = [threading.Thread(target=worker) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert results.count(200) == 1 and results.count(400) == 4, results
+    assert inv(seeded)["CON-GEN-001"]["current_stock"] == 7
+    line = ok(seeded.get(f"/api/purchase-orders/{po['id']}"))["lines"][0]
+    assert line["qty_received"] == 7
+    assert ok(seeded.get(f"/api/transactions?po_id={po['id']}"))["total"] == 1
+
+
+def test_over_receive_needs_manager(seeded, make_user):
+    po = ok(seeded.post("/api/purchase-orders", json={"lines": [{"item_code": "CON-GEN-001", "qty_ordered": 5, "unit_price": 1}]}))
+    line_id = po["lines"][0]["id"]
+    over = {"lines": [{"line_id": line_id, "qty": 6, "allow_over": True}]}
+    op = make_user("operator")
+    r = op.post(f"/api/purchase-orders/{po['id']}/receive", json=over)
+    assert r.status_code == 403 and "manager" in r.json()["detail"]
+    assert inv(seeded)["CON-GEN-001"]["current_stock"] == 0  # nothing booked
+    # operators can still do a normal receive
+    ok(op.post(f"/api/purchase-orders/{po['id']}/receive", json={"lines": [{"line_id": line_id, "qty": 2}]}))
+    # a manager may take in more than was ordered
+    mgr = make_user("manager")
+    p = ok(mgr.post(f"/api/purchase-orders/{po['id']}/receive", json=over))
+    assert p["status"] == "RECEIVED" and inv(seeded)["CON-GEN-001"]["current_stock"] == 8
+
+
+def test_bom_with_retired_item_blocks_build(seeded):
+    """Retired parts used to be skipped silently: a build didn't deduct them."""
+    bid = seeded.demo_bom_id
+    ok(seeded.post("/api/transactions", json={"tx_type": "IN", "item_code": "CON-GEN-001", "quantity": 10}))
+    ok(seeded.post("/api/items/CON-GEN-001/retire"))
+
+    bom = ok(seeded.get(f"/api/boms/{bid}"))
+    assert bom["status"] == "RETIRED ITEMS" and bom["max_buildable"] == 0
+    assert [r["item_code"] for r in bom["retired_items"]] == ["CON-GEN-001"]
+    assert bom["retired_items"][0]["qty_per_unit"] == 2
+    assert {i["item_code"] for i in bom["items"]} == {"ELC-GEN-001", "MEC-GEN-001"}
+    assert [i["sr"] for i in bom["items"]] == [1, 2]
+    assert next(b for b in ok(seeded.get("/api/boms")) if b["id"] == bid)["status"] == "RETIRED ITEMS"
+
+    before = {k: v["current_stock"] for k, v in inv(seeded).items()}
+    r = seeded.post(f"/api/boms/{bid}/build", json={"qty": 1})
+    assert r.status_code == 400 and "CON-GEN-001" in r.json()["detail"]
+    assert {k: v["current_stock"] for k, v in inv(seeded).items()} == before
+    assert ok(seeded.get("/api/builds")) == []
+
+    # A retired part can't be added to a BOM, but it can be removed from one.
+    assert seeded.put(f"/api/boms/{bid}/items", json={"item_code": "CON-GEN-001", "qty_per_unit": 3}).status_code == 404
+    bom = ok(seeded.put(f"/api/boms/{bid}/items", json={"item_code": "CON-GEN-001", "qty_per_unit": 0}))
+    assert bom["retired_items"] == [] and bom["status"] == "READY TO BUILD"
+    res = ok(seeded.post(f"/api/boms/{bid}/build", json={"qty": 1}))
+    assert res["transactions_created"] == 2
+
+
+def test_restoring_retired_item_unblocks_build(seeded):
+    bid = seeded.demo_bom_id
+    ok(seeded.post("/api/transactions", json={"tx_type": "IN", "item_code": "CON-GEN-001", "quantity": 10}))
+    ok(seeded.post("/api/items/CON-GEN-001/retire"))
+    assert seeded.post(f"/api/boms/{bid}/build", json={"qty": 1}).status_code == 400
+    ok(seeded.post("/api/items/CON-GEN-001/restore"))
+    res = ok(seeded.post(f"/api/boms/{bid}/build", json={"qty": 1}))
+    assert res["transactions_created"] == 3
+    assert inv(seeded)["CON-GEN-001"]["current_stock"] == 8

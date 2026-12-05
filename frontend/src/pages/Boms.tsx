@@ -235,7 +235,8 @@ function BomWorkspace({
                   <Button
                     variant="primary"
                     className="w-full"
-                    disabled={!bom.items.length}
+                    disabled={!bom.items.length || bom.retired_items.length > 0}
+                    title={bom.retired_items.length ? "Fix the retired items listed below first" : undefined}
                     onClick={() => setBuilding(true)}
                   >
                     Build &amp; Deduct {bom.name}
@@ -244,6 +245,36 @@ function BomWorkspace({
               </div>
             </div>
           </div>
+
+          {bom.retired_items.length > 0 && (
+            <div className="no-print mb-4 rounded-lg border border-[var(--rose)]/30 bg-[var(--rose-soft)] px-3.5 py-3 text-[13px] text-[var(--rose-text)]">
+              <div className="font-semibold">
+                {bom.name} can't be built: {bom.retired_items.length} item(s) in this BOM are retired.
+              </div>
+              <div className="mt-0.5 text-[12.5px]">
+                Restore the item (Inventory → Show retired), or remove it from this BOM if it's no longer used.
+              </div>
+              <ul className="mt-2 space-y-1.5">
+                {bom.retired_items.map((r) => (
+                  <li key={r.item_code} className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-semibold">{r.item_code}</span>
+                    <span>{r.item_name}</span>
+                    <span className="text-[12px]">({num(r.qty_per_unit)} per unit)</span>
+                    {can("manager") && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={setLineQty.isPending && setLineQty.variables?.item_code === r.item_code}
+                        onClick={() => setLineQty.mutate({ item_code: r.item_code, qty: 0 })}
+                      >
+                        Remove from BOM
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Print-only Header */}
           <div className="print-only mb-3 border-b-2 border-[#0f172a] pb-2">
