@@ -101,9 +101,11 @@ export interface Bom {
   sort_order: number;
   total_bom_items: number;
   items_short: number;
+  /** Parts without enough stock for even one unit. */
+  items_blocking: number;
   max_buildable: number;
   unit_cost: number;
-  status: "READY TO BUILD" | "SHORTAGE" | "EMPTY" | "RETIRED ITEMS" | string;
+  status: "READY TO BUILD" | "SHORTAGE" | "CAN'T BUILD" | "EMPTY" | "RETIRED ITEMS" | string;
 }
 
 export interface BomLine {
@@ -119,7 +121,7 @@ export interface BomLine {
   current_stock: number;
   shortage: number;
   can_make: number;
-  status: "OK" | "SHORT" | string;
+  status: "OK" | "SHORT" | "NOT ENOUGH" | string;
   lab_location: string;
   unit_price: number;
   line_cost: number;

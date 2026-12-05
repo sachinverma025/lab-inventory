@@ -163,7 +163,7 @@ export function StatusBadge({ status }: { status: string }) {
     {
       "IN STOCK": "green", OK: "green", "READY TO BUILD": "green", READY: "green", RECEIVED: "green", IN: "green",
       "LOW STOCK": "amber", PARTIAL: "amber", ORDERED: "amber", DRAFT: "amber", EMPTY: "gray", CANCELLED: "gray",
-      "OUT OF STOCK": "red", SHORT: "red", SHORTAGE: "red", OUT: "red", NEGATIVE: "red", "RETIRED ITEMS": "red",
+      "OUT OF STOCK": "red", SHORT: "red", SHORTAGE: "red", OUT: "red", NEGATIVE: "red", "RETIRED ITEMS": "red", "CAN'T BUILD": "red", "NOT ENOUGH": "red",
     }[status] ?? "gray";
   return <Badge tone={tone as keyof typeof badgeTones}>{status}</Badge>;
 }
