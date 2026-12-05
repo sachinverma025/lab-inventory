@@ -223,13 +223,21 @@ export const Td = ({ children, className, ...rest }: TdHTMLAttributes<HTMLTableC
 
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Callers usually pass an inline onClose, which is a new function on every
+  // render. Keep it in a ref so the effect below runs only when the dialog
+  // opens; otherwise every keystroke re-focused the first input.
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
     document.addEventListener("keydown", onKey);
-    setTimeout(() => ref.current?.querySelector<HTMLElement>("input:not([type=hidden]),select,textarea")?.focus(), 30);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+    const t = setTimeout(() => ref.current?.querySelector<HTMLElement>("input:not([type=hidden]),select,textarea")?.focus(), 30);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
   if (!open) return null;
   return (
     <div className="no-print fixed inset-0 z-[100] grid place-items-center bg-[#0f172a]/60 p-3 sm:p-5" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

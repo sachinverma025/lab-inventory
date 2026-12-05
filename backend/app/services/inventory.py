@@ -453,6 +453,28 @@ def set_active(db: Session, user: User | None, code: str, active: bool) -> dict[
     return item_row(db, item)
 
 
+def move_item(db: Session, user: User | None, code: str, other_code: str) -> dict[str, Any]:
+    """Swap the list position of two items (the ▲/▼ buttons on Inventory Master).
+
+    The page sends the neighbour the user actually sees, so moving works the
+    same with or without filters. Older data can have duplicate sort_order
+    values (default 0), so the whole list is first renumbered 1..n in its
+    current order, which makes the swap always visible.
+    """
+    item = get_item(db, code)
+    other = get_item(db, other_code)
+    if item.id == other.id:
+        raise DomainError("Pick a different item to swap places with.")
+    every = list(db.scalars(select(Item).order_by(Item.sort_order, Item.created_at, Item.item_code)))
+    if len({i.sort_order for i in every}) != len(every):
+        for n, it in enumerate(every, start=1):
+            it.sort_order = n
+    item.sort_order, other.sort_order = other.sort_order, item.sort_order
+    db.flush()
+    audit.record(db, user, "item.move", "item", item.item_code, swapped_with=other.item_code)
+    return item_row(db, item)
+
+
 # --------------------------------------------------------------------------- photos
 
 PHOTO_MAX_DIM = 1600

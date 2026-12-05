@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { photoForm } from "../lib/image";
@@ -41,6 +42,12 @@ export function InventoryPage() {
     },
   );
 
+  // ▲/▼: swap with the row above/below as currently shown (filters included).
+  const move = useAction(({ code, other }: { code: string; other: string }) =>
+    api.post<Item>(`/items/${encodeURIComponent(code)}/move`, { other_code: other }),
+  );
+  const canReorder = can("manager") && sort.key === "sort_order" && sort.dir === 1;
+
   const setParam = (k: string, v: string) => {
     const p = new URLSearchParams(params);
     if (v) p.set(k, v);
@@ -51,6 +58,7 @@ export function InventoryPage() {
   const resetFilters = () => {
     setParams({}, { replace: true });
     setGlobalSearch("");
+    setSort({ key: "sort_order", dir: 1 });
   };
 
   const rows = useMemo(() => {
@@ -137,6 +145,11 @@ export function InventoryPage() {
             <span className="text-[12.5px] text-[var(--muted)]">
               Showing <strong className="text-[var(--text)]">{rows.length}</strong> of {items?.length ?? 0} items
             </span>
+            {can("manager") && !canReorder && (
+              <span className="text-[12px] text-[var(--muted)]" title="▲/▼ buttons only work in the normal list order">
+                (Reset Filters to use ▲/▼)
+              </span>
+            )}
 
             {can("manager") && (
               <Button size="sm" variant="primary" onClick={() => setEditing("new")}>
@@ -176,7 +189,7 @@ export function InventoryPage() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((x) => {
+              {rows.map((x, i) => {
                 const bomEntries = Object.entries(x.bom_qtys || {}).filter(([, q]) => q > 0);
                 return (
                   <tr key={x.id} className={cx("hover:bg-[#2563eb]/[0.04]", !x.is_active && "opacity-55")}>
@@ -234,6 +247,30 @@ export function InventoryPage() {
                     </Td>
                     <Td className="no-print whitespace-nowrap">
                       <div className="flex items-center gap-1">
+                        {canReorder && (
+                          <div className="mr-1 flex flex-col">
+                            <button
+                              type="button"
+                              title="Move up"
+                              aria-label={`Move ${x.item_code} up`}
+                              disabled={i === 0 || move.isPending}
+                              onClick={() => move.mutate({ code: x.item_code, other: rows[i - 1].item_code })}
+                              className="rounded-[4px] px-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
+                            >
+                              <ChevronUp size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Move down"
+                              aria-label={`Move ${x.item_code} down`}
+                              disabled={i === rows.length - 1 || move.isPending}
+                              onClick={() => move.mutate({ code: x.item_code, other: rows[i + 1].item_code })}
+                              className="rounded-[4px] px-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
+                            >
+                              <ChevronDown size={15} />
+                            </button>
+                          </div>
+                        )}
                         {x.is_active && can("operator") && (
                           <>
                             <Button size="sm" variant="emerald" onClick={() => setEntry({ type: "IN", code: x.item_code })} title="Stock IN">
