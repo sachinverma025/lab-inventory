@@ -1,6 +1,6 @@
 # Lab Inventory 2.0
 
-Electronics/RF lab ke liye multi-user inventory, BOM aur 1-click build manager.
+Electronics lab ke liye multi-user inventory, BOM aur 1-click build manager.
 Ye [sachinverma025/lab-inventory](https://github.com/sachinverma025/lab-inventory) (Tkinter/Bottle desktop app) ka poora rebuild hai: wahi saare features, ab browser mein, login ke saath, poori team ek saath use kar sakti hai.
 
 ---
