@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from ..errors import Conflict, DomainError, NotFound
 from ..models import Bom, BomItem, BuildLog, Item, Transaction, User
 from . import audit
-from .common import ZERO, D, clean, num
+from .common import ZERO, D, apply_order, clean, next_line_order, num
 from .inventory import get_item, inventory_rows
 from .transactions import add_transaction, lock_items
 
@@ -42,7 +42,7 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
         select(BomItem, Item)
         .join(Item, Item.id == BomItem.item_id)
         .where(BomItem.bom_id == bom.id)
-        .order_by(Item.sort_order, Item.created_at, Item.item_code)
+        .order_by(BomItem.sort_order, Item.sort_order, Item.created_at, Item.item_code)
     ).all()
 
     items: list[dict[str, Any]] = []
@@ -148,7 +148,7 @@ def create_bom(db: Session, user: User | None, name: str, description: str = "",
     if clone_from:
         src = get_bom(db, int(clone_from))
         for line in src.lines:
-            db.add(BomItem(bom_id=bom.id, item_id=line.item_id, qty_per_unit=line.qty_per_unit))
+            db.add(BomItem(bom_id=bom.id, item_id=line.item_id, qty_per_unit=line.qty_per_unit, sort_order=line.sort_order))
         db.flush()
     audit.record(db, user, "bom.create", "bom", name, clone_from=clone_from)
     return bom_detail(db, bom)
@@ -198,9 +198,35 @@ def set_bom_item(db: Session, user: User | None, bom_id: int, item_code: str, qt
     elif line:
         line.qty_per_unit = qty
     else:
-        db.add(BomItem(bom_id=bom.id, item_id=item.id, qty_per_unit=qty))
+        top = db.scalar(select(func.max(BomItem.sort_order)).where(BomItem.bom_id == bom.id))
+        db.add(BomItem(bom_id=bom.id, item_id=item.id, qty_per_unit=qty, sort_order=next_line_order(top)))
     db.flush()
     audit.record(db, user, "bom.line", "bom", bom.name, item=item.item_code, qty=qty)
+    return bom_detail(db, bom)
+
+
+def reorder_bom_lines(db: Session, user: User | None, bom_id: int, item_codes: list[str]) -> dict[str, Any]:
+    """Drag & drop inside one BOM: `item_codes` = its lines in the new order."""
+    bom = get_bom(db, bom_id)
+    current = [
+        line
+        for line, _item in db.execute(
+            select(BomItem, Item)
+            .join(Item, Item.id == BomItem.item_id)
+            .where(BomItem.bom_id == bom.id)
+            .order_by(BomItem.sort_order, Item.sort_order, Item.created_at, Item.item_code)
+        ).all()
+    ]
+    by_code = {line.item.item_code.upper(): line for line in current}
+    wanted = []
+    for c in item_codes:
+        line = by_code.get(str(c).strip().upper())
+        if not line:
+            raise NotFound(f"{c} is not in BOM {bom.name}.")
+        wanted.append(line)
+    if apply_order(current, wanted):
+        db.flush()
+        audit.record(db, user, "bom.line_reorder", "bom", bom.name, count=len(wanted))
     return bom_detail(db, bom)
 
 

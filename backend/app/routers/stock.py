@@ -87,6 +87,13 @@ def create_bom(body: schemas.BomIn, ctx: Ctx = Depends(manager)) -> dict[str, An
     return out
 
 
+@router.put("/boms/{bom_id}/order")
+def reorder_lines(bom_id: int, body: schemas.CodeOrder, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
+    out = boms.reorder_bom_lines(ctx.db, ctx.user, bom_id, body.codes)
+    ctx.db.commit()
+    return out
+
+
 @router.put("/boms/order")
 def reorder(body: schemas.BomOrder, ctx: Ctx = Depends(manager)) -> list[dict[str, Any]]:
     out = boms.reorder_boms(ctx.db, ctx.user, body.ids)

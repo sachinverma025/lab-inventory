@@ -104,3 +104,33 @@ def stock_status(current: Decimal, min_stock: Decimal | None) -> str:
     if min_stock is not None and min_stock > 0 and current <= min_stock:
         return "LOW STOCK"
     return "IN STOCK"
+
+
+def next_line_order(current_max: int | None) -> int:
+    """sort_order for a new BOM line. While a BOM was never drag-sorted (all 0),
+    keep 0 so it still follows inventory order; otherwise append at the end."""
+    m = int(current_max or 0)
+    return m + 1 if m > 0 else 0
+
+
+def apply_order(current: list[Any], wanted: list[Any]) -> bool:
+    """Drag & drop: put `wanted` (some of `current`) into the given order.
+
+    `current` is every row in its present order; `wanted` is the rows the user
+    saw, in their new order. The wanted rows swap among the positions they
+    already hold, so rows hidden by a filter stay exactly where they were.
+    Duplicate sort_order values (old data) are renumbered 1..n first.
+    Returns True if anything changed.
+    """
+    if len({id(o) for o in wanted}) != len(wanted):
+        raise DomainError("The same row is in the new order twice.")
+    if len({o.sort_order for o in current}) != len(current):
+        for n, o in enumerate(current, start=1):
+            o.sort_order = n
+    slots = sorted(o.sort_order for o in wanted)
+    changed = False
+    for o, pos in zip(wanted, slots):
+        if o.sort_order != pos:
+            o.sort_order = pos
+            changed = True
+    return changed

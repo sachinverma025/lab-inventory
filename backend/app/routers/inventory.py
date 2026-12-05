@@ -37,6 +37,14 @@ def create_item(body: schemas.ItemIn, ctx: Ctx = Depends(manager)) -> dict[str, 
     return out
 
 
+# must come before /items/{code} or "order" would be taken as an item code
+@router.put("/items/order")
+def reorder_items(body: schemas.CodeOrder, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
+    out = inventory.reorder_items(ctx.db, ctx.user, body.codes)
+    ctx.db.commit()
+    return out
+
+
 @router.get("/items/{code}")
 def get_item(code: str, ctx: Ctx = Depends(any_user)) -> dict[str, Any]:
     return inventory.item_history(ctx.db, code)

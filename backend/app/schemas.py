@@ -148,6 +148,11 @@ class BomOrder(Body):
     ids: list[int]
 
 
+class CodeOrder(Body):
+    """Drag & drop: the codes of the rows the user sees, in their new order."""
+    codes: list[str] = Field(min_length=1, max_length=5000)
+
+
 class BuildIn(Body):
     qty: int = Field(ge=1, le=100_000)
     notes: str = Field(default="", max_length=1000)
