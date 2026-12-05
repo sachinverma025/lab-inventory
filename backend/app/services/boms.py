@@ -41,14 +41,22 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
     lines = db.execute(
         select(BomItem, Item)
         .join(Item, Item.id == BomItem.item_id)
-        .where(BomItem.bom_id == bom.id, Item.is_active.is_(True))
+        .where(BomItem.bom_id == bom.id)
         .order_by(Item.sort_order, Item.created_at, Item.item_code)
     ).all()
 
     items: list[dict[str, Any]] = []
+    # Retired parts used to be silently skipped here, so a build didn't deduct
+    # them and "can make" ignored them. Now they are reported and block builds.
+    retired: list[dict[str, Any]] = []
     max_can_make: int | None = None
     items_short = 0
-    for idx, (line, item) in enumerate(lines, start=1):
+    for line, item in lines:
+        if not item.is_active:
+            retired.append(
+                {"item_code": item.item_code, "item_name": item.item_name, "qty_per_unit": num(Decimal(line.qty_per_unit))}
+            )
+            continue
         row = inv.get(item.id)
         if not row:
             continue
@@ -62,7 +70,7 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
             items_short += 1
         items.append(
             {
-                "sr": idx,
+                "sr": len(items) + 1,
                 "line_id": line.id,
                 "item_id": item.id,
                 "item_code": item.item_code,
@@ -93,9 +101,10 @@ def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = No
         "total_bom_items": len(items),
         "bom_items": len(items),
         "items_short": items_short,
-        "max_buildable": max_can_make or 0,
+        "max_buildable": 0 if retired else (max_can_make or 0),
         "unit_cost": round(sum(i["line_cost"] for i in items), 2),
-        "status": "SHORTAGE" if items_short > 0 else ("READY TO BUILD" if items else "EMPTY"),
+        "status": "RETIRED ITEMS" if retired else ("SHORTAGE" if items_short > 0 else ("READY TO BUILD" if items else "EMPTY")),
+        "retired_items": retired,
         "items": items,
     }
 
@@ -159,10 +168,11 @@ def delete_bom(db: Session, user: User | None, bom_id: int) -> dict[str, Any]:
 
 def set_bom_item(db: Session, user: User | None, bom_id: int, item_code: str, qty_per_unit: Any) -> dict[str, Any]:
     bom = get_bom(db, bom_id)
-    item = get_item(db, item_code, active_only=True)
     qty = D(qty_per_unit, "Qty per unit")
     if qty < 0:
         raise DomainError("Qty per unit can't be negative.")
+    # Retired items can't be added, but they can be removed (qty 0) from a BOM.
+    item = get_item(db, item_code, active_only=qty > 0)
     line = db.scalar(select(BomItem).where(BomItem.bom_id == bom.id, BomItem.item_id == item.id))
     if qty == 0:
         if line:
@@ -214,6 +224,11 @@ def execute_build(
     item_ids = [line.item_id for line in bom.lines]
     lock_items(db, item_ids)  # concurrent builds/issues of the same parts wait here
     detail = bom_detail(db, bom)
+    if detail["retired_items"]:
+        codes = ", ".join(r["item_code"] for r in detail["retired_items"])
+        raise DomainError(
+            f"{bom.name} uses retired item(s): {codes}. Restore them, or remove them from the BOM, before building."
+        )
     if not detail["items"]:
         raise DomainError(f"No BOM items configured for {bom.name}.")
 

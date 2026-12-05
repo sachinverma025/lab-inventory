@@ -103,7 +103,7 @@ export interface Bom {
   items_short: number;
   max_buildable: number;
   unit_cost: number;
-  status: "READY" | "SHORTAGE" | "EMPTY" | string;
+  status: "READY TO BUILD" | "SHORTAGE" | "EMPTY" | "RETIRED ITEMS" | string;
 }
 
 export interface BomLine {
@@ -127,8 +127,16 @@ export interface BomLine {
   photo_url: string;
 }
 
+export interface RetiredBomLine {
+  item_code: string;
+  item_name: string;
+  qty_per_unit: number;
+}
+
 export interface BomDetail extends Bom {
   items: BomLine[];
+  /** Retired items still listed in this BOM. While any are here, the BOM can't be built. */
+  retired_items: RetiredBomLine[];
 }
 
 export interface BuildLog {

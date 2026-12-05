@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Query
 
 from .. import schemas
 from ..deps import Ctx, any_user, manager, operator
+from ..errors import DomainError
 from ..services import purchasing
 
 router = APIRouter(prefix="/api", tags=["purchasing"])
@@ -80,7 +81,11 @@ def mark_ordered(po_id: int, ctx: Ctx = Depends(manager)) -> dict[str, Any]:
 
 @router.post("/purchase-orders/{po_id}/receive")
 def receive(po_id: int, body: schemas.ReceiveIn | None = None, ctx: Ctx = Depends(operator)) -> dict[str, Any]:
-    out = purchasing.receive_po(ctx.db, ctx.user, po_id, body.data() if body else {})
+    data = body.data() if body else {}
+    # Receiving more than was ordered is an override, like negative stock: managers only.
+    if any((line or {}).get("allow_over") for line in data.get("lines") or []) and not ctx.can("manager"):
+        raise DomainError("Only a manager can receive more than the ordered quantity.", status_code=403)
+    out = purchasing.receive_po(ctx.db, ctx.user, po_id, data)
     ctx.db.commit()  # every IN entry of this delivery commits together
     return out
 
