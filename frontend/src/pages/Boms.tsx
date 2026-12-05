@@ -184,7 +184,7 @@ function BomWorkspace({
               <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">
                 Planned Qty ({bom.name})
               </div>
-              <div className="mt-1.5 flex items-center gap-2">
+              <div className="mt-1.5 flex flex-col items-start gap-2">
                 {can("manager") ? (
                   <>
                     <input
