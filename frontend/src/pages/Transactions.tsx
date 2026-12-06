@@ -157,7 +157,7 @@ export function TransactionsPage() {
               </tbody>
             </Table>
 
-            <div className="mt-3 flex items-center justify-between text-[12.5px] text-[var(--muted)]">
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--muted)]">
               <span>
                 Showing {offset + 1}–{Math.min(offset + PAGE, data.total)} of {num(data.total)}
               </span>

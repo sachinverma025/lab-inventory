@@ -60,6 +60,20 @@ html.dark {
   }
 }
 
+/* Phones / small tablets: smooth momentum scrolling inside tables and panels,
+   (html/body are deliberately NOT overflow:hidden: that breaks sticky bars and page scroll). */
+.overflow-x-auto,
+.overflow-y-auto,
+.overflow-auto {
+  -webkit-overflow-scrolling: touch;
+}
+@media (max-width: 768px) {
+  .overflow-x-auto,
+  .overflow-auto {
+    overscroll-behavior-x: contain;
+  }
+}
+
 .print-only,
 .print-only-inline {
   display: none;

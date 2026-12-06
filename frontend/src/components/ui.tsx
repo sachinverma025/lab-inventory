@@ -200,7 +200,7 @@ export function ErrorBox({ error }: { error: unknown }) {
 /** Bordered table wrapper matching `.table-wrap` from the original UI. */
 export function Table({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cx("overflow-x-auto rounded-[8px] border border-[var(--border)]", className)}>
+    <div className={cx("max-w-full overflow-x-auto rounded-[8px] border border-[var(--border)]", className)}>
       <table className="w-full border-collapse text-[12.5px]">{children}</table>
     </div>
   );

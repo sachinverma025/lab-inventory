@@ -141,7 +141,7 @@ export function InventoryPage() {
             <Checkbox label="Show retired" checked={showRetired} onChange={setShowRetired} />
           </div>
 
-          <div className="ml-auto flex items-center gap-2.5 whitespace-nowrap">
+          <div className="ml-auto flex flex-wrap items-center gap-x-2.5 gap-y-1">
             <span className="text-[12.5px] text-[var(--muted)]">
               Showing <strong className="text-[var(--text)]">{rows.length}</strong> of {items?.length ?? 0} items
             </span>

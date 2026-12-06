@@ -222,7 +222,7 @@ function BomWorkspace({
 
             <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--shadow)]">
               <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">Status</div>
-              <div className="mt-2 flex items-center gap-1.5">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={bom.status} />
                 <span className="text-[12px] text-[var(--muted)]">
                   {bom.items_short === 0 && bom.items_blocking > 0 ? `(${bom.items_blocking} not enough)` : `(${bom.items_short} short)`}

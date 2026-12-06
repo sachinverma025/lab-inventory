@@ -107,6 +107,15 @@ export function Layout() {
     if (settings) setCurrency(settings.currency_symbol);
   }, [settings]);
 
+  // Mobile drawer: close with Esc, and close when the page changes.
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
+  useEffect(() => setMenuOpen(false), [location.pathname]);
+
   // Ctrl+K focuses the topbar global search input (or opens quick palette on mobile).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -275,22 +284,30 @@ export function Layout() {
         {sidebarContent}
       </aside>
 
-      {/* Mobile slide-over menu */}
-      {menuOpen && (
-        <div className="no-print fixed inset-0 z-50 md:hidden" onClick={() => setMenuOpen(false)}>
-          <div className="absolute inset-0 bg-[#0f172a]/60" />
-          <aside className="absolute inset-y-0 left-0 w-[262px] shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <button
-              onClick={() => setMenuOpen(false)}
-              aria-label="Close menu"
-              className="absolute right-3 top-4 rounded p-1 text-[#94a3b8] hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+      {/* Mobile slide-over drawer (< 768px): stays off-screen until the ☰ button opens it */}
+      <div
+        className={cx("no-print fixed inset-0 z-50 md:hidden", menuOpen ? "pointer-events-auto" : "pointer-events-none")}
+        aria-hidden={!menuOpen}
+        onClick={() => setMenuOpen(false)}
+      >
+        <div className={cx("absolute inset-0 bg-[#0f172a]/60 transition-opacity duration-200", menuOpen ? "opacity-100" : "opacity-0")} />
+        <aside
+          className={cx(
+            "absolute inset-y-0 left-0 w-[262px] max-w-[85vw] shadow-2xl transition-transform duration-200 ease-out",
+            menuOpen ? "translate-x-0" : "-translate-x-full",
+          )}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            onClick={() => setMenuOpen(false)}
+            aria-label="Close menu"
+            className="absolute right-3 top-4 rounded p-1 text-[#94a3b8] hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          {sidebarContent}
+        </aside>
+      </div>
 
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col md:overflow-hidden">
@@ -358,7 +375,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-3.5 pb-24 pt-[18px] md:px-5 md:pb-7 print:overflow-visible print:p-0">
+        <main className="ml-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 md:px-5 md:pb-7 md:pt-[18px] print:overflow-visible print:p-0">
           <Outlet />
         </main>
 
