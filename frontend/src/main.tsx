@@ -8,6 +8,7 @@ import { GlobalSearchProvider } from "./lib/search";
 import { ToastProvider } from "./lib/toast";
 import { ApiError } from "./lib/api";
 import { ErrorBoundary, reloadOnceForStaleFiles } from "./components/ErrorBoundary";
+import { ChristmasMark } from "./components/ChristmasMark";
 import "./index.css";
 
 // React Query caches API data and refetches when you come back to the tab,
@@ -43,6 +44,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
+    <ChristmasMark />
     </ErrorBoundary>
   </React.StrictMode>,
 );
