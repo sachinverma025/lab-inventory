@@ -120,7 +120,7 @@ function BomWorkspace({
     return (
       <>
         <Card title="No BOMs Yet" actions={can("manager") && <Button variant="primary" onClick={() => setCreating(true)}>+ New BOM / Product</Button>}>
-          <p className="text-[13px] text-[var(--muted)]">Create your first CRPA / product BOM to get started.</p>
+          <p className="text-[13px] text-[var(--muted)]">Create your first product BOM to get started.</p>
         </Card>
         {creating && <NewBom boms={[]} onClose={() => setCreating(false)} onCreated={(b) => onSelectBom(b)} />}
       </>
@@ -597,7 +597,7 @@ export function NewBom({ boms, onClose, onCreated }: { boms: Bom[]; onClose: () 
           </Select>
         </Field>
         <Field label="Description / Notes" className="sm:col-span-2">
-          <Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="e.g. 12-Channel CRPA Assembly" />
+          <Input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder="e.g. 12-Channel Assembly" />
         </Field>
         <div className="sm:col-span-2">
           <ErrorBox error={save.error} />
@@ -624,13 +624,13 @@ function BuildHistory({ bomId, className }: { bomId?: number; className?: string
       {isLoading ? (
         <Spinner />
       ) : !data?.length ? (
-        <div className="text-[13px] text-[var(--muted)]">No 1-Click CRPA builds logged yet.</div>
+        <div className="text-[13px] text-[var(--muted)]">No 1-Click builds logged yet.</div>
       ) : (
         <Table>
           <thead>
             <tr>
               <Th>Date/Time</Th>
-              <Th>CRPA</Th>
+              <Th>BOM</Th>
               <Th>Qty Built</Th>
               <Th>Built By</Th>
               <Th>Notes</Th>
@@ -745,7 +745,7 @@ export function BuildDialog({ bom, onClose }: { bom: BomDetail; onClose: () => v
       open
       wide
       onClose={onClose}
-      title={`1-Click Build & Deduct — ${bom.name} CRPA`}
+      title={`1-Click Build & Deduct — ${bom.name}`}
       footer={
         <>
           <Button onClick={onClose}>Cancel</Button>

@@ -9,9 +9,6 @@ function AuthShell({ title, subtitle, children }: { title: string; subtitle?: Re
     <div className="flex min-h-screen items-center justify-center bg-[#0f172a] p-4">
       <div className="w-full max-w-[400px] rounded-[12px] border border-[var(--border)] bg-[var(--surface)] p-6 text-[var(--text)] shadow-[0_20px_50px_rgba(0,0,0,0.4)]">
         <div className="mb-5 flex items-center gap-3">
-          <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#3b82f6] to-[#1d4ed8] text-[12px] font-extrabold tracking-[0.6px] text-white">
-            CRPA
-          </div>
           <div>
             <h1 className="m-0 text-[17px] font-bold">{title}</h1>
             {subtitle && <p className="mt-0.5 text-[12.5px] text-[var(--muted)]">{subtitle}</p>}
@@ -48,7 +45,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthShell title={status?.lab_name || "Electronics Lab"} subtitle="CRPA Inventory & BOM Suite — Sign in">
+    <AuthShell title={status?.lab_name || "Electronics Lab"} subtitle="Inventory & BOM Suite — Sign in">
       <form onSubmit={submit} className="space-y-3">
         <Field label="Username">
           <Input autoFocus autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required />
