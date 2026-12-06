@@ -7,6 +7,7 @@ import { AuthProvider } from "./lib/auth";
 import { GlobalSearchProvider } from "./lib/search";
 import { ToastProvider } from "./lib/toast";
 import { ApiError } from "./lib/api";
+import { ErrorBoundary, reloadOnceForStaleFiles } from "./components/ErrorBoundary";
 import "./index.css";
 
 // React Query caches API data and refetches when you come back to the tab,
@@ -22,8 +23,15 @@ const queryClient = new QueryClient({
   },
 });
 
+// A new deploy can leave a browser holding old file names. Vite fires this when
+// a lazy-loaded file is gone: reload once to pick up the new version.
+window.addEventListener("vite:preloadError", (e) => {
+  if (reloadOnceForStaleFiles()) e.preventDefault();
+});
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
+    <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <ToastProvider>
@@ -35,5 +43,6 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         </ToastProvider>
       </BrowserRouter>
     </QueryClientProvider>
+    </ErrorBoundary>
   </React.StrictMode>,
 );
