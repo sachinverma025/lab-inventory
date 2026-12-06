@@ -96,6 +96,17 @@ html.dark {
     padding: 0 !important;
     margin: 0 !important;
   }
+  /* The app is one screen tall with inner scroll boxes (md:h-screen, max-h tables).
+     For paper, let everything grow to its full length so ALL rows print. */
+  .print-expand,
+  .overflow-auto,
+  .overflow-x-auto,
+  .overflow-y-auto {
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
   thead {
     display: table-header-group;
   }

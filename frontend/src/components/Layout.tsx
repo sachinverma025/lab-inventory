@@ -275,7 +275,7 @@ export function Layout() {
   );
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] md:flex md:h-screen md:overflow-hidden">
+    <div className="print-expand min-h-screen bg-[var(--bg)] text-[var(--text)] md:flex md:h-screen md:overflow-hidden">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden w-[242px] shrink-0 border-r border-white/[0.07] md:block">
         {sidebarContent}
@@ -307,7 +307,7 @@ export function Layout() {
       </div>
 
       {/* Main Column */}
-      <div className="flex min-w-0 flex-1 flex-col md:overflow-hidden">
+      <div className="print-expand flex min-w-0 flex-1 flex-col md:overflow-hidden">
         <header className="no-print sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-3 md:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-3 md:gap-[18px]">
             <button className="rounded-md p-1.5 text-[var(--text)] hover:bg-[var(--surface-2)] md:hidden" onClick={() => setMenuOpen(true)} aria-label="Open menu">
@@ -372,7 +372,7 @@ export function Layout() {
           </div>
         </header>
 
-        <main className="ml-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 md:px-5 md:pb-7 md:pt-[18px] print:overflow-visible print:p-0">
+        <main className="ml-0 w-full min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-3 pb-24 md:px-5 md:pb-7 md:pt-[18px] print-expand print:p-0">
           <Outlet />
         </main>
 
