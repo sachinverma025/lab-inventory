@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowDown, ArrowUp, Printer } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, GripVertical, Printer } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useAction, useItems, useSettings } from "../lib/hooks";
-import type { Bom, BomDetail, BuildLog, BuildResult, Item } from "../lib/types";
+import { useRowDrag } from "../lib/dnd";
+import type { Bom, BomDetail, BomLine, BuildLog, BuildResult, Item } from "../lib/types";
+
+const NO_LINES: BomLine[] = [];
 import { cx, dateTime, money, num } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Confirm, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, StatusBadge, Table, Td, Th } from "../components/ui";
 import { ItemPicker } from "../components/ItemPicker";
@@ -96,6 +99,10 @@ function BomWorkspace({
     (v: { item_code: string; qty: number | string }) => api.put<BomDetail>(`/boms/${activeBomId}/items`, { item_code: v.item_code, qty_per_unit: v.qty }),
     { ok: () => `Updated ${bom?.name ?? "BOM"} item` },
   );
+
+  // Drag & drop / ▲▼ inside this BOM: send its item codes in the new order.
+  const reorderLines = useAction((codes: string[]) => api.put<BomDetail>(`/boms/${activeBomId}/order`, { codes }));
+  const lineDrag = useRowDrag(bom?.items ?? NO_LINES, (b) => b.item_code, (codes) => reorderLines.mutateAsync(codes), can("manager"));
 
   const removeBom = useAction(() => api.del(`/boms/${activeBomId}`), {
     ok: `Deleted BOM ${bom?.name ?? ""}`,
@@ -348,9 +355,23 @@ function BomWorkspace({
                   </tr>
                 </thead>
                 <tbody>
-                  {bom.items.map((b) => (
-                    <tr key={b.line_id} className="hover:bg-[#2563eb]/[0.04]">
-                      <Td>{b.sr}</Td>
+                  {lineDrag.ordered.map((b, i) => {
+                    const { dragClass, ...dragRow } = lineDrag.rowProps(b);
+                    return (
+                    <tr key={b.line_id} {...dragRow} className={cx("hover:bg-[#2563eb]/[0.04]", dragClass)}>
+                      <Td className="whitespace-nowrap">
+                        <div className="flex items-center gap-1">
+                          {can("manager") && (
+                            <span
+                              {...lineDrag.handleProps(b)}
+                              className="no-print -ml-1 flex cursor-grab touch-none items-center rounded-[4px] py-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] active:cursor-grabbing"
+                            >
+                              <GripVertical size={15} />
+                            </span>
+                          )}
+                          {i + 1}
+                        </div>
+                      </Td>
                       <Td className="whitespace-nowrap font-mono font-bold">
                         <Link to={`/items/${encodeURIComponent(b.item_code)}`} className="text-[var(--primary)] hover:underline">
                           {b.item_code}
@@ -417,19 +438,44 @@ function BomWorkspace({
                       <Td><StatusBadge status={b.status} /></Td>
                       <Td>{b.lab_location || "-"}</Td>
                       {can("manager") && (
-                        <Td className="no-print">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setLineQty.mutate({ item_code: b.item_code, qty: 0 })}
-                            title="Remove from BOM"
-                          >
-                            &times;
-                          </Button>
+                        <Td className="no-print whitespace-nowrap">
+                          <div className="flex items-center gap-1">
+                            <div className="flex flex-col">
+                              <button
+                                type="button"
+                                title="Move up"
+                                aria-label={`Move ${b.item_code} up`}
+                                disabled={i === 0 || lineDrag.busy}
+                                onClick={() => lineDrag.step(b.item_code, -1)}
+                                className="rounded-[4px] px-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
+                              >
+                                <ChevronUp size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                title="Move down"
+                                aria-label={`Move ${b.item_code} down`}
+                                disabled={i === lineDrag.ordered.length - 1 || lineDrag.busy}
+                                onClick={() => lineDrag.step(b.item_code, 1)}
+                                className="rounded-[4px] px-1 text-[var(--muted)] hover:bg-[var(--surface-2)] hover:text-[var(--primary)] disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-[var(--muted)]"
+                              >
+                                <ChevronDown size={15} />
+                              </button>
+                            </div>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setLineQty.mutate({ item_code: b.item_code, qty: 0 })}
+                              title="Remove from BOM"
+                            >
+                              &times;
+                            </Button>
+                          </div>
                         </Td>
                       )}
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </Table>
             )}
