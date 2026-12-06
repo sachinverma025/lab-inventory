@@ -273,3 +273,11 @@ def test_bom_not_ready_when_one_unit_cannot_be_built(seeded):
     # With a plan larger than stock, SHORTAGE still wins
     ok(seeded.put(f"/api/boms/{bid}", json={"planned_qty": 3}))
     assert ok(seeded.get(f"/api/boms/{bid}"))["status"] == "SHORTAGE"
+
+
+def test_po_line_price_zero_is_kept_blank_uses_item_price(seeded):
+    ok(seeded.put("/api/items/CON-GEN-001", json={"unit_price": 4}))
+    free = ok(seeded.post("/api/purchase-orders", json={"lines": [{"item_code": "CON-GEN-001", "qty_ordered": 2, "unit_price": 0}]}))
+    assert free["lines"][0]["unit_price"] == 0  # free sample stays free
+    blank = ok(seeded.post("/api/purchase-orders", json={"lines": [{"item_code": "CON-GEN-001", "qty_ordered": 2, "unit_price": None}]}))
+    assert blank["lines"][0]["unit_price"] == 4  # blank -> the item's own price

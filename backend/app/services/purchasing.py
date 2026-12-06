@@ -241,14 +241,18 @@ def _parse_lines(db: Session, raw_lines: Any) -> list[tuple[Any, Decimal, Decima
         qty = D(raw.get("qty_ordered", raw.get("qty")), f"Line {idx} quantity")
         if qty <= 0:
             raise DomainError(f"Line {idx}: quantity must be greater than 0.")
-        price = D(raw.get("unit_price"), f"Line {idx} price")
+        # Blank price -> use the item's price. An explicit 0 is kept (free sample).
+        raw_price = raw.get("unit_price")
+        blank_price = raw_price is None or (isinstance(raw_price, str) and raw_price.strip() in ("", "null"))
+        price = D(raw_price, f"Line {idx} price")
         if price < 0:
             raise DomainError(f"Line {idx}: price can't be negative.")
         if item.id in merged:  # same item twice -> one line
             merged[item.id][1] += qty
-            merged[item.id][2] = price or merged[item.id][2]
+            if not blank_price:
+                merged[item.id][2] = price
         else:
-            merged[item.id] = [item, qty, price or Decimal(item.unit_price or 0)]
+            merged[item.id] = [item, qty, Decimal(item.unit_price or 0) if blank_price else price]
     return [tuple(v) for v in merged.values()]  # type: ignore[misc]
 
 
