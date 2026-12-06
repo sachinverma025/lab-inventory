@@ -153,7 +153,7 @@ export function DashboardPage() {
       {/* CRPA / Product Build Status Cards */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h3 className="m-0 text-[15px] font-bold text-[var(--text)]">
-          CRPA / Product Build Status &amp; 1-Click Production Deduct
+          Product Build Status &amp; 1-Click Production Deduct
         </h3>
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-[12px] text-[var(--muted)]">
@@ -177,7 +177,7 @@ export function DashboardPage() {
                 className="flex flex-col gap-2.5 rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] p-[15px] shadow-[var(--shadow)]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="text-[17px] font-extrabold text-[var(--text)]">{c.name} CRPA</div>
+                  <div className="text-[17px] font-extrabold text-[var(--text)]">{c.name}</div>
                   <StatusBadge status={c.status} />
                 </div>
 
@@ -242,7 +242,7 @@ export function DashboardPage() {
         </div>
       ) : (
         <Card className="mb-[18px]">
-          <Empty title="No BOMs yet">Create a CRPA / product BOM to see build readiness and 1-click production deduct.</Empty>
+          <Empty title="No BOMs yet">Create a product BOM to see build readiness and 1-click production deduct.</Empty>
         </Card>
       )}
 

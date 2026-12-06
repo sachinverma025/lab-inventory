@@ -27,7 +27,7 @@ interface NavItem {
 const PRIMARY_NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: <LayoutDashboard className="h-[15px] w-[15px]" /> },
   { to: "/items", label: "Inventory Master", icon: <Boxes className="h-[15px] w-[15px]" />, badge: "inv" },
-  { to: "/boms", label: "CRPA BOM & Build", icon: <Layers className="h-[15px] w-[15px]" /> },
+  { to: "/boms", label: "BOM & Build", icon: <Layers className="h-[15px] w-[15px]" /> },
   { to: "/shortages", label: "Shortage & Buy", icon: <AlertTriangle className="h-[15px] w-[15px]" />, badge: "short" },
   { to: "/transactions", label: "Transactions (IN/OUT)", icon: <ArrowLeftRight className="h-[15px] w-[15px]" /> },
   { to: "/purchase-orders", label: "Purchase Orders", icon: <ShoppingCart className="h-[15px] w-[15px]" />, badge: "po" },
@@ -55,7 +55,7 @@ function pageTitleFor(pathname: string): string {
   if (pathname === "/") return "Dashboard";
   if (pathname.startsWith("/items/")) return "Item Details";
   if (pathname === "/items") return "Inventory Master";
-  if (pathname.startsWith("/boms")) return "CRPA BOM & 1-Click Build";
+  if (pathname.startsWith("/boms")) return "BOM & 1-Click Build";
   if (pathname === "/shortages") return "Shortage & Purchase List";
   if (pathname === "/transactions") return "Transactions Ledger (IN / OUT)";
   if (pathname.startsWith("/purchase-orders")) return "Purchase Orders";
@@ -189,9 +189,6 @@ export function Layout() {
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-[var(--sidebar-text)]">
       {/* Brand header */}
       <div className="flex items-center gap-[11px] border-b border-white/[0.08] px-4 py-[18px]">
-        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] bg-gradient-to-br from-[#3b82f6] to-[#1d4ed8] text-[12px] font-extrabold tracking-[0.6px] text-white">
-          CRPA
-        </div>
         <div className="min-w-0">
           <div className="truncate text-[14.5px] font-bold leading-[1.2] text-white">
             {settings?.lab_name || status?.lab_name || "Electronics Lab"}

@@ -60,7 +60,7 @@ export function ShortagesPage() {
           <ErrorBox error={error} />
         ) : !data?.length ? (
           <Empty title="No shortages for current planned build quantities">
-            Set Planned Qty on <strong>Dashboard</strong> or <strong>CRPA BOM &amp; Build</strong> to see required purchases.
+            Set Planned Qty on <strong>Dashboard</strong> or <strong>BOM &amp; Build</strong> to see required purchases.
           </Empty>
         ) : (
           <>
