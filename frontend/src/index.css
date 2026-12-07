@@ -124,65 +124,37 @@ html.dark {
 }
 
 /* xmas:start */
-/* Festive watermark (components/ChristmasMark.tsx) */
-.xmas-mark {
-  right: 8px;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 68px); /* above the phone tab bar */
-  width: 168px;
+/* Festive overlay (components/ChristmasMark.tsx + Snowfall.tsx) */
+.xmas-layer {
+  animation: xmas-in 1.6s ease-out both;
+}
+.xmas-wm {
   color: #a3212d;
   --xmas-green: #2f7a4f;
   --xmas-berry: #c8323c;
-  opacity: 0.62;
+  opacity: 0.11;
 }
-html.dark .xmas-mark {
+html.dark .xmas-wm {
   color: #f1d894;
   --xmas-green: #7fc79c;
   --xmas-berry: #f08f8f;
-  opacity: 0.55;
-}
-@media (min-width: 768px) {
-  .xmas-mark {
-    right: 22px;
-    bottom: 14px;
-    width: 232px;
-  }
-}
-.xmas-in {
-  animation: xmas-in 1.4s ease-out both;
-}
-.xmas-twinkle {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: xmas-twinkle 3.6s ease-in-out infinite;
+  opacity: 0.1;
 }
 @keyframes xmas-in {
   from {
     opacity: 0;
-    transform: translateY(6px);
   }
   to {
     opacity: 1;
-    transform: none;
-  }
-}
-@keyframes xmas-twinkle {
-  0%, 100% {
-    opacity: 0.45;
-    transform: scale(0.85);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.1);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .xmas-in,
-  .xmas-twinkle {
+  .xmas-layer {
     animation: none;
   }
 }
 @media print {
-  .xmas-mark {
+  .xmas-layer {
     display: none !important;
   }
 }
