@@ -148,9 +148,50 @@ html.dark .xmas-wm {
     opacity: 1;
   }
 }
+.xmas-sleigh {
+  position: absolute;
+  top: 9%;
+  left: 0;
+  width: 150px;
+  opacity: 0.75;
+  transform: translateX(-260px);
+  animation: xmas-fly 70s linear 4s infinite; /* about 25 s across, then a long rest */
+}
+.xmas-bob {
+  animation: xmas-bob 3.2s ease-in-out infinite;
+}
+@media (min-width: 768px) {
+  .xmas-sleigh {
+    width: 210px;
+    top: 12%;
+  }
+}
+@keyframes xmas-fly {
+  0% {
+    transform: translateX(-260px) translateY(10px);
+  }
+  36% {
+    transform: translateX(calc(100vw + 60px)) translateY(-28px);
+  }
+  100% {
+    transform: translateX(calc(100vw + 60px)) translateY(-28px);
+  }
+}
+@keyframes xmas-bob {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-5px) rotate(1.5deg);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .xmas-layer {
     animation: none;
+  }
+  .xmas-sleigh {
+    display: none;
   }
 }
 @media print {
