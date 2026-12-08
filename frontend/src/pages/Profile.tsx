@@ -6,7 +6,7 @@ import { useAuth } from "../lib/auth";
 import { useAction } from "../lib/hooks";
 import type { SessionInfo } from "../lib/types";
 import { dateTime } from "../lib/format";
-import { Badge, Button, Card, ErrorBox, Field, Input, Table, Td, Th } from "../components/ui";
+import { Badge, Button, Card, ErrorBox, Field, Input, PasswordInput, Table, Td, Th } from "../components/ui";
 
 export function ProfilePage() {
   const { user, refresh } = useAuth();
@@ -50,13 +50,13 @@ export function ProfilePage() {
           className="space-y-3"
         >
           <Field label="Current Password">
-            <Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} required />
+            <PasswordInput autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} required />
           </Field>
           <Field label="New Password" hint="At least 8 characters, mixing letters and numbers or symbols">
-            <Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} required />
+            <PasswordInput autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} required />
           </Field>
           <Field label="Confirm New Password">
-            <Input type="password" autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
+            <PasswordInput autoComplete="new-password" value={pw.confirm} onChange={(e) => setPw({ ...pw, confirm: e.target.value })} required />
           </Field>
           <ErrorBox error={pwError || savePw.error} />
           <Button type="submit" variant="primary" loading={savePw.isPending}>

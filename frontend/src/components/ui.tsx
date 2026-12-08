@@ -2,8 +2,8 @@
  * Shared UI kit matching the original CRPA desktop/web suite look & feel
  * while staying accessible, dark-mode aware, and mobile-friendly.
  */
-import { forwardRef, useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TdHTMLAttributes, type TextareaHTMLAttributes, type ThHTMLAttributes } from "react";
-import { Loader2, X, Inbox } from "lucide-react";
+import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TdHTMLAttributes, type TextareaHTMLAttributes, type ThHTMLAttributes } from "react";
+import { Loader2, X, Inbox, Eye, EyeOff } from "lucide-react";
 import { cx } from "../lib/format";
 
 // --------------------------------------------------------------------------- buttons
@@ -56,6 +56,25 @@ const hasWidthClass = (c?: string) => !!c && /\bw-(auto|full|\d+|\[)/.test(c);
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx(!hasWidthClass(className) && "w-full", fieldBase, className)} {...rest} />;
+});
+
+/** Password box with an eye button to show / hide what is typed. */
+export const PasswordInput = forwardRef<HTMLInputElement, Omit<InputHTMLAttributes<HTMLInputElement>, "type">>(function PasswordInput({ className, ...rest }, ref) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative w-full">
+      <Input ref={ref} type={show ? "text" : "password"} className={cx("pr-10", className)} {...rest} />
+      <button
+        type="button"
+        onClick={() => setShow((v) => !v)}
+        aria-label={show ? "Hide password" : "Show password"}
+        title={show ? "Hide password" : "Show password"}
+        className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg text-[var(--muted)] hover:text-[var(--text)]"
+      >
+        {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+      </button>
+    </div>
+  );
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea({ className, ...rest }, ref) {
