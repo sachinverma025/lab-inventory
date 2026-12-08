@@ -3,16 +3,16 @@ import { Snowfall } from "./Snowfall";
 /**
  * Festive overlay for every screen (login, dashboard, all pages):
  *  - a soft diagonal "Merry Christmas" watermark repeated over the whole screen
+ *  - Santa's sleigh that flies across the top now and then
  *  - gentle snowfall on top
  *
- * Only shows in the festive season (1 Dec - 2 Jan), then disappears by itself.
+ * Only shows from 1 Dec to 26 Dec, then disappears by itself.
  * It never blocks clicks or text selection and is left out of printouts.
  * Colours follow the light/dark theme (.xmas-wm in index.css).
  * Plain SVG + canvas + system fonts only (the app's CSP allows no outside fonts).
  */
 export function isFestiveSeason(d: Date = new Date()): boolean {
-  const month = d.getMonth(); // 0 = January
-  return month === 11 || (month === 0 && d.getDate() <= 2);
+  return d.getMonth() === 11 && d.getDate() <= 26; // December 1-26
 }
 
 /** One greeting: star flourish, "Merry Christmas", snowflakes and a holly sprig. Drawn in a 260 x 92 box. */
@@ -55,6 +55,53 @@ function Greeting({ x, y }: { x: number; y: number }) {
   );
 }
 
+/** Santa in his sleigh with one reindeer: a little flourish that glides across the screen now and then. */
+function Sleigh() {
+  return (
+    <div className="xmas-sleigh">
+      <div className="xmas-bob">
+        <svg viewBox="0 0 220 90" className="block h-auto w-full" fill="none">
+          {/* reindeer */}
+          <g strokeLinecap="round">
+            <path d="M30 54 24 72M37 55 38 74M47 55 54 72M52 52 62 67" stroke="#6b4226" strokeWidth="3" />
+            <path d="M22 44 14 40" stroke="#6b4226" strokeWidth="3" />
+            <path d="M66 29 64 19M64 23 59 20M69 29 72 19M72 23 77 21" stroke="#6b4226" strokeWidth="1.8" />
+          </g>
+          <ellipse cx="40" cy="48" rx="19" ry="9" fill="#8a5a3c" />
+          <path d="M52 46 62 33 72 36 69 43 60 52Z" fill="#8a5a3c" />
+          <circle cx="68" cy="34" r="5.5" fill="#8a5a3c" />
+          <circle cx="73" cy="35" r="2.2" fill="#e5383b" />
+          <circle cx="67" cy="32" r="1" fill="#2b1a10" />
+          {/* reins */}
+          <path d="M56 49Q90 60 120 58" stroke="#5b4a3a" strokeWidth="1.2" strokeLinecap="round" />
+          {/* sleigh */}
+          <path d="M112 71H192Q206 71 206 58" stroke="#c9a24d" strokeWidth="3" strokeLinecap="round" />
+          <path d="M130 66V71M182 66V71" stroke="#c9a24d" strokeWidth="2.4" strokeLinecap="round" />
+          <ellipse cx="190" cy="50" rx="13" ry="11" fill="#7a4b2a" />
+          <path d="M184 40Q190 36 196 40" stroke="#c9a24d" strokeWidth="2" strokeLinecap="round" />
+          <path d="M118 55H198Q200 67 187 67H125Q116 67 118 55Z" fill="#b22234" />
+          <path d="M120 60H196" stroke="#c9a24d" strokeWidth="1.6" strokeLinecap="round" />
+          {/* Santa */}
+          <path d="M140 56Q142 37 160 37Q177 39 177 56Z" fill="#d62839" />
+          <circle cx="160" cy="31" r="8" fill="#f2c6a0" />
+          <path d="M152 32Q160 50 168 32Q160 37 152 32Z" fill="#fff" />
+          <path d="M151 27Q160 8 173 22L169 27Q160 22 151 27Z" fill="#d62839" />
+          <rect x="151" y="25" width="18" height="4.5" rx="2.2" fill="#fff" />
+          <circle cx="173" cy="22" r="3.2" fill="#fff" />
+          <circle cx="157" cy="30" r="0.9" fill="#2b1a10" />
+          <circle cx="163" cy="30" r="0.9" fill="#2b1a10" />
+          {/* sparkle trail */}
+          <g fill="#f6d365">
+            <circle cx="6" cy="62" r="1.6" />
+            <circle cx="14" cy="76" r="1.2" />
+            <circle cx="2" cy="80" r="1" />
+          </g>
+        </svg>
+      </div>
+    </div>
+  );
+}
+
 export function ChristmasMark() {
   if (!isFestiveSeason()) return null;
   return (
@@ -78,6 +125,7 @@ export function ChristmasMark() {
         </defs>
         <rect width="100%" height="100%" fill="url(#xm-pattern)" />
       </svg>
+      <Sleigh />
       <Snowfall />
     </div>
   );
