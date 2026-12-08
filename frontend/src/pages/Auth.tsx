@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { Button, Checkbox, ErrorBox, Field, Input } from "../components/ui";
+import { Button, Checkbox, ErrorBox, Field, Input, PasswordInput } from "../components/ui";
 
 function AuthShell({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
@@ -51,7 +51,7 @@ export function LoginPage() {
           <Input autoFocus autoComplete="username" autoCapitalize="none" value={username} onChange={(e) => setUsername(e.target.value)} required />
         </Field>
         <Field label="Password">
-          <Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         <ErrorBox error={error} />
         <Button type="submit" variant="primary" className="w-full" loading={busy}>
@@ -105,10 +105,10 @@ export function SetupPage() {
           <Input autoCapitalize="none" autoComplete="username" value={f.username} onChange={(e) => set("username")(e.target.value)} required />
         </Field>
         <Field label="Password" hint={PASSWORD_HINT}>
-          <Input type="password" autoComplete="new-password" value={f.password} onChange={(e) => set("password")(e.target.value)} required />
+          <PasswordInput autoComplete="new-password" value={f.password} onChange={(e) => set("password")(e.target.value)} required />
         </Field>
         <Field label="Confirm Password">
-          <Input type="password" autoComplete="new-password" value={f.confirm} onChange={(e) => set("confirm")(e.target.value)} required />
+          <PasswordInput autoComplete="new-password" value={f.confirm} onChange={(e) => set("confirm")(e.target.value)} required />
         </Field>
         <Checkbox label="Add starter item codes (CON, ELC, MEC, SCR)" checked={f.seed_starter} onChange={set("seed_starter")} />
         <p className="text-[11.5px] text-[var(--muted)]">
@@ -152,13 +152,13 @@ export function ForcePasswordPage() {
     <AuthShell title={`Hi ${user?.display_name}`} subtitle="Please choose your own password before you start.">
       <form onSubmit={submit} className="space-y-3">
         <Field label="Temporary Password (from your admin)">
-          <Input type="password" autoComplete="current-password" autoFocus value={cur} onChange={(e) => setCur(e.target.value)} required />
+          <PasswordInput autoComplete="current-password" autoFocus value={cur} onChange={(e) => setCur(e.target.value)} required />
         </Field>
         <Field label="New Password" hint={PASSWORD_HINT}>
-          <Input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
+          <PasswordInput autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required />
         </Field>
         <Field label="Confirm New Password">
-          <Input type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
+          <PasswordInput autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required />
         </Field>
         <ErrorBox error={error} />
         <Button type="submit" variant="primary" className="w-full" loading={busy}>
