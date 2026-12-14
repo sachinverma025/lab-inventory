@@ -1,13 +1,8 @@
 // Formatting helpers. Indian number grouping (1,23,456) because that's what the lab uses.
 
 const numFmt = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 3 });
-const moneyFmt = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export const num = (n: number | null | undefined) => (n === null || n === undefined ? "—" : numFmt.format(n));
-
-let currency = "₹";
-export const setCurrency = (c: string) => (currency = c || "₹");
-export const money = (n: number | null | undefined) => (n === null || n === undefined ? "—" : `${currency}${moneyFmt.format(n)}`);
 
 /**
  * "2026-12-02" -> "02-12-26" (dd-mm-yy, as in the original app).

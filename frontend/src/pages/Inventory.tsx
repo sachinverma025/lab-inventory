@@ -472,7 +472,6 @@ export function ItemForm({
     opening_stock: item ? String(item.opening_stock) : "0",
     min_stock: item?.min_stock === null || item?.min_stock === undefined ? "" : String(item.min_stock),
     lab_location: item?.lab_location ?? "",
-    unit_price: item ? String(item.unit_price) : "0",
     remarks: item?.remarks ?? "",
   }));
   const [bomQtys, setBomQtys] = useState<Record<string, string>>(() =>
@@ -604,11 +603,8 @@ export function ItemForm({
             onChange={(e) => set("min_stock")(e.target.value)}
           />
         </Field>
-        <Field label="Lab Location (Bin / Rack)">
+        <Field label="Lab Location (Bin / Rack)" className="sm:col-span-2">
           <Input value={f.lab_location} onChange={(e) => set("lab_location")(e.target.value)} placeholder="e.g. Rack-A2 / Drawer-4" />
-        </Field>
-        <Field label={`Unit Price (${settings?.currency_symbol || "₹"})`}>
-          <Input type="number" step="any" min="0" inputMode="decimal" value={f.unit_price} onChange={(e) => set("unit_price")(e.target.value)} />
         </Field>
 
         {boms.length > 0 && (

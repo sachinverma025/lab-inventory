@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  LayoutDashboard, Boxes, ArrowLeftRight, Layers, AlertTriangle, Truck, ShoppingCart, Hash, Tag, Database,
+  LayoutDashboard, Boxes, ArrowLeftRight, Layers, AlertTriangle, Hash, Tag, Database,
   Users, ScrollText, Settings as SettingsIcon, LogOut, Moon, Sun, Search, Menu, X, ScanLine, HardDriveDownload,
   Download, Plus, Minus,
 } from "lucide-react";
@@ -10,7 +10,7 @@ import { api, download } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useAction, useItems, useSettings } from "../lib/hooks";
 import { useGlobalSearch } from "../lib/search";
-import { cx, num, setCurrency } from "../lib/format";
+import { cx, num } from "../lib/format";
 import type { BackupInfo, Dashboard, Role } from "../lib/types";
 import { Button } from "./ui";
 import { TxForm } from "../pages/Transactions";
@@ -21,17 +21,15 @@ interface NavItem {
   label: string;
   icon: ReactNode;
   role?: Role;
-  badge?: "inv" | "short" | "po";
+  badge?: "inv" | "short";
 }
 
 const PRIMARY_NAV: NavItem[] = [
   { to: "/", label: "Dashboard", icon: <LayoutDashboard className="h-[15px] w-[15px]" /> },
   { to: "/items", label: "Inventory Master", icon: <Boxes className="h-[15px] w-[15px]" />, badge: "inv" },
   { to: "/boms", label: "BOM & Build", icon: <Layers className="h-[15px] w-[15px]" /> },
-  { to: "/shortages", label: "Shortage & Buy", icon: <AlertTriangle className="h-[15px] w-[15px]" />, badge: "short" },
+  { to: "/shortages", label: "Shortage List", icon: <AlertTriangle className="h-[15px] w-[15px]" />, badge: "short" },
   { to: "/transactions", label: "Transactions (IN/OUT)", icon: <ArrowLeftRight className="h-[15px] w-[15px]" /> },
-  { to: "/purchase-orders", label: "Purchase Orders", icon: <ShoppingCart className="h-[15px] w-[15px]" />, badge: "po" },
-  { to: "/vendors", label: "Vendors", icon: <Truck className="h-[15px] w-[15px]" /> },
   { to: "/coding", label: "Item Coding System", icon: <Hash className="h-[15px] w-[15px]" /> },
   { to: "/labels", label: "Bin Labels", icon: <Tag className="h-[15px] w-[15px]" /> },
   { to: "/scan", label: "Scan QR / Code", icon: <ScanLine className="h-[15px] w-[15px]" /> },
@@ -56,10 +54,8 @@ function pageTitleFor(pathname: string): string {
   if (pathname.startsWith("/items/")) return "Item Details";
   if (pathname === "/items") return "Inventory Master";
   if (pathname.startsWith("/boms")) return "BOM & 1-Click Build";
-  if (pathname === "/shortages") return "Shortage & Purchase List";
+  if (pathname === "/shortages") return "Shortage List";
   if (pathname === "/transactions") return "Transactions Ledger (IN / OUT)";
-  if (pathname.startsWith("/purchase-orders")) return "Purchase Orders";
-  if (pathname === "/vendors") return "Vendors";
   if (pathname === "/coding") return "Item Coding System";
   if (pathname === "/labels") return "Bin Labels";
   if (pathname === "/scan") return "QR / Barcode Scanner";
@@ -103,10 +99,6 @@ export function Layout() {
     ok: (b) => `Backup created: ${b.name}`,
   });
 
-  useEffect(() => {
-    if (settings) setCurrency(settings.currency_symbol);
-  }, [settings]);
-
   // Mobile drawer: close with Esc, and close when the page changes.
   useEffect(() => {
     if (!menuOpen) return;
@@ -148,9 +140,7 @@ export function Layout() {
         ? items.length
         : i.badge === "short"
           ? dash?.items_to_buy ?? 0
-          : i.badge === "po"
-            ? dash?.open_pos ?? 0
-            : 0;
+          : 0;
     const showPill = i.badge === "inv" || pill > 0;
     const warnPill = i.badge === "short" && pill > 0;
 

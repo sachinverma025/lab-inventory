@@ -20,7 +20,7 @@ export function AuditPage() {
   return (
     <Card title="Audit Log" subtitle="Every change recorded inside the same database transaction">
       <div className="mb-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-        <Input placeholder="Search action or item / PO / BOM…" value={search} onChange={(e) => (setSearch(e.target.value), setOffset(0))} />
+        <Input placeholder="Search action or item / BOM…" value={search} onChange={(e) => (setSearch(e.target.value), setOffset(0))} />
         <Input placeholder="Filter by username…" value={username} onChange={(e) => (setUsername(e.target.value), setOffset(0))} />
       </div>
 

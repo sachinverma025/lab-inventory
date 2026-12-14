@@ -7,7 +7,7 @@ import { useAuth } from "../lib/auth";
 import { useAction } from "../lib/hooks";
 import { useToast } from "../lib/toast";
 import type { Item, ItemHistory } from "../lib/types";
-import { date, money, num } from "../lib/format";
+import { date, num } from "../lib/format";
 import { Badge, Button, Card, Confirm, Empty, ErrorBox, Spinner, Stat, StatusBadge, Table, Td, Th } from "../components/ui";
 import { QR, itemUrl } from "../components/QR";
 import { TxForm } from "./Transactions";
@@ -113,13 +113,11 @@ export function ItemPage() {
       <div className="grid gap-[14px] lg:grid-cols-[1fr_20rem]">
         <div className="space-y-4">
           <Card title="Item Specifications">
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] md:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] md:grid-cols-4">
               {[
                 ["Category", `${item.category_code} · ${item.category_name}`],
                 ["Mfr Part No.", item.mfr_part_no || "-"],
                 ["Lab Location", item.lab_location || "-"],
-                ["Unit Price", money(item.unit_price)],
-                ["Stock Value", money(item.stock_value)],
                 ["Minimum Stock", num(item.min_stock)],
               ].map(([k, v]) => (
                 <div key={k}>
@@ -154,7 +152,6 @@ export function ItemPage() {
                     <Th>Date</Th>
                     <Th>Type</Th>
                     <Th className="text-right">Qty</Th>
-                    <Th className="text-right">Rate</Th>
                     <Th>CRPA / Project</Th>
                     <Th>From / To</Th>
                     <Th>Purpose</Th>
@@ -167,7 +164,6 @@ export function ItemPage() {
                       <Td className="whitespace-nowrap font-mono">{date(t.tx_date)}</Td>
                       <Td><StatusBadge status={t.tx_type} /></Td>
                       <Td className="text-right font-bold">{num(t.quantity)}</Td>
-                      <Td className="text-right">{t.unit_price ? money(t.unit_price) : "-"}</Td>
                       <Td>{t.project || "-"}</Td>
                       <Td className="max-w-[10rem] truncate">{t.party || "-"}</Td>
                       <Td className="max-w-[16rem] truncate">{t.purpose || "-"}</Td>

@@ -13,7 +13,7 @@ export function DataPage() {
     <div className="grid grid-cols-1 gap-[14px] lg:grid-cols-2">
       <Card title="Excel (.xlsx) & CSV Export">
         <p className="text-[13px] text-[var(--muted)]">
-          Export your entire lab inventory, all CRPA BOMs, Shortage List, Transactions, Coding System, Vendors, and Purchase Orders into a multi-sheet Excel workbook.
+          Export your entire lab inventory, all CRPA BOMs, Shortage List, Transactions, and Coding System into a multi-sheet Excel workbook.
         </p>
         <div className="mt-3 flex flex-wrap gap-2.5">
           <Button variant="primary" onClick={() => download("/export/xlsx")}>
@@ -269,7 +269,7 @@ function BackupsCard() {
     >
       <p className="mb-3 text-[13px] text-[var(--muted)]">
         {data?.auto_backup_hours ? `Automatic backup every ${data.auto_backup_hours} h, keeping the last ${data.keep_backups}. ` : "Scheduled / manual backups. "}
-        Each backup holds items, entries, BOMs, POs, vendors, and photos (not user passwords).
+        Each backup holds items, stock entries, BOMs, coding, and photos (not user passwords).
       </p>
       {isLoading ? (
         <Spinner />

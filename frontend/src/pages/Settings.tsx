@@ -25,15 +25,12 @@ export function SettingsPage() {
 
   if (isLoading || !f) return <Spinner />;
   return (
-    <Card title="Lab Settings (Admin Only)" subtitle="Lab title, currency, units, label footer, and stock rules" className="max-w-2xl">
+    <Card title="Lab Settings (Admin Only)" subtitle="Lab title, units, label footer, and stock rules" className="max-w-2xl">
       <form onSubmit={(e) => (e.preventDefault(), save.mutate(undefined))} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Lab Title" hint="Shown in sidebar, login page, dashboard, and Excel exports" className="sm:col-span-2">
           <Input value={f.lab_name} onChange={(e) => setF({ ...f, lab_name: e.target.value })} />
         </Field>
-        <Field label="Currency Symbol">
-          <Input value={f.currency_symbol} onChange={(e) => setF({ ...f, currency_symbol: e.target.value })} />
-        </Field>
-        <Field label="Label Footer" hint="Small text at bottom of printed bin labels">
+        <Field label="Label Footer" hint="Small text at bottom of printed bin labels" className="sm:col-span-2">
           <Input value={f.label_footer} onChange={(e) => setF({ ...f, label_footer: e.target.value })} />
         </Field>
         <Field label="Units (comma separated)" hint="Offered when adding/editing items" className="sm:col-span-2">

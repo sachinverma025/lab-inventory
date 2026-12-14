@@ -1,14 +1,13 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { api } from "./api";
 import { useToast } from "./toast";
-import type { Coding, Item, Settings, Vendor } from "./types";
+import type { Coding, Item, Settings } from "./types";
 
 /** Data that many pages share. Cached for a short while so switching pages is instant. */
 export const useItems = (includeRetired = false) =>
   useQuery({ queryKey: ["items", includeRetired], queryFn: () => api.get<Item[]>(`/items${includeRetired ? "?include_retired=true" : ""}`) });
 export const useSettings = () => useQuery({ queryKey: ["settings"], queryFn: () => api.get<Settings>("/settings"), staleTime: 300_000 });
 export const useCoding = () => useQuery({ queryKey: ["coding"], queryFn: () => api.get<Coding>("/coding") });
-export const useVendors = () => useQuery({ queryKey: ["vendors"], queryFn: () => api.get<Vendor[]>("/vendors") });
 
 /**
  * A write to the API. Stock changes ripple everywhere (dashboard, shortages,

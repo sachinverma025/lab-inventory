@@ -9,7 +9,7 @@ import { useRowDrag } from "../lib/dnd";
 import type { Bom, BomDetail, BomLine, BuildLog, BuildResult, Item } from "../lib/types";
 
 const NO_LINES: BomLine[] = [];
-import { cx, dateTime, money, num } from "../lib/format";
+import { cx, dateTime, num } from "../lib/format";
 import { Badge, Button, Card, Checkbox, Confirm, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, StatusBadge, Table, Td, Th } from "../components/ui";
 import { ItemPicker } from "../components/ItemPicker";
 import { PhotoLightboxModal } from "./Inventory";
@@ -214,7 +214,6 @@ function BomWorkspace({
             <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--shadow)]">
               <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">Total BOM Items</div>
               <div className="mt-1 text-[24px] font-extrabold tabular-nums">{bom.total_bom_items}</div>
-              <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">Unit cost: {money(bom.unit_cost)}</div>
             </div>
 
             <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 shadow-[var(--shadow)]">
@@ -348,7 +347,6 @@ function BomWorkspace({
                     <Th className="text-right">Current Stock</Th>
                     <Th className="text-right">Shortage</Th>
                     <Th className="text-right">Can Make</Th>
-                    <Th className="text-right">Cost</Th>
                     <Th>Status</Th>
                     <Th>Location</Th>
                     {can("manager") && <Th className="no-print">Actions</Th>}
@@ -434,7 +432,6 @@ function BomWorkspace({
                         {num(b.shortage)}
                       </Td>
                       <Td className="text-right">{num(b.can_make)}</Td>
-                      <Td className="text-right">{money(b.line_cost)}</Td>
                       <Td><StatusBadge status={b.status} /></Td>
                       <Td>{b.lab_location || "-"}</Td>
                       {can("manager") && (

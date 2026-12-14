@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { useToast } from "../lib/toast";
 import type { BomDetail, Dashboard } from "../lib/types";
-import { date, money, num } from "../lib/format";
+import { date, num } from "../lib/format";
 import { Button, Card, Empty, ErrorBox, Spinner, StatusBadge, Table, Td, Th } from "../components/ui";
 import { TxForm } from "./Transactions";
 import { BuildDialog, NewBom } from "./Boms";
@@ -75,8 +75,8 @@ export function DashboardPage() {
         </Card>
       )}
 
-      {/* KPI Grid (matches original 5 KPI cards + Stock Value & Open POs) */}
-      <div className="mb-[18px] grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-7">
+      {/* KPI Grid */}
+      <div className="mb-[18px] grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <button
           type="button"
           onClick={() => navigate("/items")}
@@ -129,24 +129,8 @@ export function DashboardPage() {
             {d.items_to_buy}
           </div>
           <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">
-            {d.items_to_buy > 0 ? `≈ ${money(d.shortage_cost)} to buy` : "Items needing restock"}
+            {d.items_to_buy > 0 ? "Items below planned / min" : "All planned needs covered"}
           </div>
-        </button>
-
-        <div className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left shadow-[var(--shadow)]">
-          <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">Stock Value</div>
-          <div className="mt-1 text-[20px] font-extrabold leading-tight text-[var(--primary)] tabular-nums">{money(d.total_stock_value)}</div>
-          <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">Bought {money(d.total_purchase_value)}</div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => navigate("/purchase-orders")}
-          className="rounded-[var(--radius)] border border-[var(--border)] bg-[var(--surface)] px-4 py-3.5 text-left shadow-[var(--shadow)] transition hover:border-[var(--primary)]"
-        >
-          <div className="text-[11.5px] font-semibold uppercase tracking-[0.4px] text-[var(--muted)]">Open POs</div>
-          <div className="mt-1 text-[24px] font-extrabold leading-tight text-[var(--text)] tabular-nums">{d.open_pos}</div>
-          <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">Pending delivery</div>
         </button>
       </div>
 
@@ -282,14 +266,7 @@ export function DashboardPage() {
                     </Td>
                     <Td className="text-right">{a.min_stock == null ? "-" : num(a.min_stock)}</Td>
                     <Td>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <StatusBadge status={a.stock_status} />
-                        {a.on_order > 0 && (
-                          <span className="rounded-full bg-[#2563eb]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#2563eb]">
-                            +{num(a.on_order)} PO
-                          </span>
-                        )}
-                      </div>
+                      <StatusBadge status={a.stock_status} />
                     </Td>
                     {can("operator") && (
                       <Td onClick={(e: MouseEvent) => e.stopPropagation()}>

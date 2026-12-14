@@ -3,10 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { api, download, qs } from "../lib/api";
 import { useAuth } from "../lib/auth";
-import { useAction, useItems, useVendors } from "../lib/hooks";
+import { useAction, useItems } from "../lib/hooks";
 import { useGlobalSearch } from "../lib/search";
 import type { Bom, Page, Tx } from "../lib/types";
-import { date, money, num, today } from "../lib/format";
+import { date, num, today } from "../lib/format";
 import { Button, Card, Checkbox, Confirm, Empty, ErrorBox, Field, Input, Modal, Select, Spinner, StatusBadge, Table, Td, Th } from "../components/ui";
 import { ItemPicker } from "../components/ItemPicker";
 
@@ -99,7 +99,6 @@ export function TransactionsPage() {
                   <Th>Item Name</Th>
                   <Th className="text-right">Qty</Th>
                   <Th>Unit</Th>
-                  <Th className="text-right">Rate</Th>
                   <Th>CRPA / Project</Th>
                   <Th>Received From / Issued To</Th>
                   <Th>Purpose / Remarks</Th>
@@ -120,16 +119,10 @@ export function TransactionsPage() {
                     <Td>{t.item_name || ""}</Td>
                     <Td className="text-right font-bold">{num(t.quantity)}</Td>
                     <Td>{t.unit || ""}</Td>
-                    <Td className="text-right">{t.unit_price ? money(t.unit_price) : "-"}</Td>
                     <Td>{t.project || t.crpa || "-"}</Td>
                     <Td>{t.party || "-"}</Td>
                     <Td>
                       <span>{t.purpose || "-"}</span>
-                      {t.po_id && (
-                        <Link to={`/purchase-orders/${t.po_id}`} className="ml-1.5 font-semibold text-[var(--primary)] hover:underline">
-                          [PO]
-                        </Link>
-                      )}
                     </Td>
                     <Td className="whitespace-nowrap">{t.entered_by || "-"}</Td>
                     {can("manager") && (
@@ -211,7 +204,6 @@ export function TransactionsPage() {
 export function TxForm({ open, onClose, initialType = "OUT", initialItem = "" }: { open: boolean; onClose: () => void; initialType?: "IN" | "OUT"; initialItem?: string }) {
   const { can, user } = useAuth();
   const { data: items = [] } = useItems();
-  const { data: vendors = [] } = useVendors();
   const { data: boms = [] } = useQuery({ queryKey: ["boms"], queryFn: () => api.get<Bom[]>("/boms") });
   const [f, setF] = useState({
     tx_type: initialType,
@@ -219,14 +211,13 @@ export function TxForm({ open, onClose, initialType = "OUT", initialItem = "" }:
     quantity: "1",
     tx_date: today(),
     project: "General",
-    unit_price: "",
     party: "",
     purpose: "",
     allow_negative: false,
   });
   const set = (k: keyof typeof f) => (v: string | boolean) => setF((x) => ({ ...x, [k]: v }));
   const item = items.find((i) => i.item_code === f.item_code);
-  const save = useAction((body: typeof f) => api.post<Tx>("/transactions", { ...body, unit_price: body.unit_price === "" ? null : body.unit_price }), {
+  const save = useAction((body: typeof f) => api.post<Tx>("/transactions", body), {
     ok: (t) => `${t.tx_type} ${num(t.quantity)} ${t.unit} of ${t.item_code} saved`,
     onDone: onClose,
   });
@@ -266,7 +257,7 @@ export function TxForm({ open, onClose, initialType = "OUT", initialItem = "" }:
         <Field label="Item *" className="sm:col-span-2">
           <ItemPicker
             value={f.item_code}
-            onChange={(c, it) => (set("item_code")(c), it && f.tx_type === "IN" && !f.unit_price && set("unit_price")(it.unit_price ? String(it.unit_price) : ""))}
+            onChange={(c) => set("item_code")(c)}
             autoFocus={!initialItem}
           />
         </Field>
@@ -303,14 +294,8 @@ export function TxForm({ open, onClose, initialType = "OUT", initialItem = "" }:
           <Input value={user?.display_name ?? ""} disabled />
         </Field>
         <Field label={f.tx_type === "IN" ? "Received From" : "Issued To"}>
-          <Input list="tx-parties" value={f.party} onChange={(e) => set("party")(e.target.value)} placeholder="Engineer, vendor, or source name" />
-          <datalist id="tx-parties">{vendors.map((v) => <option key={v.id} value={v.name} />)}</datalist>
+          <Input value={f.party} onChange={(e) => set("party")(e.target.value)} placeholder="Engineer or source name" />
         </Field>
-        {f.tx_type === "IN" && (
-          <Field label="Unit Price" hint="Updates item unit price" className="sm:col-span-2">
-            <Input type="number" inputMode="decimal" step="any" min="0" value={f.unit_price} onChange={(e) => set("unit_price")(e.target.value)} />
-          </Field>
-        )}
         <Field label="Purpose / Remarks" className="sm:col-span-2">
           <Input value={f.purpose} onChange={(e) => set("purpose")(e.target.value)} placeholder="e.g. ASSBLY NR4 EXT WIRE" />
         </Field>

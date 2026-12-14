@@ -9,8 +9,6 @@ import { ItemPage } from "./pages/Item";
 import { TransactionsPage } from "./pages/Transactions";
 import { BomsPage, BomPage } from "./pages/Boms";
 import { ShortagesPage } from "./pages/Shortages";
-import { VendorsPage } from "./pages/Vendors";
-import { PurchaseOrdersPage, PurchaseOrderPage } from "./pages/PurchaseOrders";
 import { CodingPage } from "./pages/Coding";
 import { LabelsPage } from "./pages/Labels";
 import { DataPage } from "./pages/Data";
@@ -44,9 +42,9 @@ export function App() {
         <Route path="boms" element={<BomsPage />} />
         <Route path="boms/:id" element={<BomPage />} />
         <Route path="shortages" element={<ShortagesPage />} />
-        <Route path="vendors" element={<VendorsPage />} />
-        <Route path="purchase-orders" element={<PurchaseOrdersPage />} />
-        <Route path="purchase-orders/:id" element={<PurchaseOrderPage />} />
+        <Route path="vendors" element={<Navigate to="/" replace />} />
+        <Route path="purchase-orders" element={<Navigate to="/shortages" replace />} />
+        <Route path="purchase-orders/*" element={<Navigate to="/shortages" replace />} />
         <Route path="coding" element={<CodingPage />} />
         <Route path="labels" element={<LabelsPage />} />
         <Route path="data" element={<DataPage />} />
