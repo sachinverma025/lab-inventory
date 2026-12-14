@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import case, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from ..config import get_settings
 from ..errors import Conflict, DomainError, NotFound
@@ -168,12 +168,17 @@ def get_prefix(db: Session, prefix: str) -> Prefix:
 # --------------------------------------------------------------------------- coding system
 
 
-def _max_used_seq(db: Session, prefix: str) -> int:
-    best = 0
-    for code in db.scalars(select(Item.item_code).where(Item.item_code.startswith(f"{prefix}-", autoescape=True))):
-        suffix = code[len(prefix) + 1 :]
+def _max_used_seqs(db: Session) -> dict[str, int]:
+    """Compute highest numeric suffix per prefix in a single query."""
+    best: dict[str, int] = {}
+    for code in db.scalars(select(Item.item_code)):
+        if "-" not in code:
+            continue
+        pref, suffix = code.rsplit("-", 1)
         if suffix.isdigit():
-            best = max(best, int(suffix))
+            val = int(suffix)
+            if val > best.get(pref, 0):
+                best[pref] = val
     return best
 
 
@@ -184,9 +189,10 @@ def coding_system(db: Session) -> dict[str, Any]:
             select(Item.category_id, func.count()).where(Item.is_active.is_(True)).group_by(Item.category_id)
         ).all()
     )
+    used_seqs = _max_used_seqs(db)
     prefixes = []
-    for p in db.scalars(select(Prefix).order_by(Prefix.prefix)):
-        seq = max(int(p.next_seq), _max_used_seq(db, p.prefix) + 1)
+    for p in db.scalars(select(Prefix).options(joinedload(Prefix.category)).order_by(Prefix.prefix)):
+        seq = max(int(p.next_seq), used_seqs.get(p.prefix, 0) + 1)
         prefixes.append(
             {
                 "id": p.id,

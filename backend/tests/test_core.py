@@ -291,3 +291,29 @@ def test_drag_reorder_bom_lines(seeded, make_user):
     op = make_user("operator")
     assert op.put(f"/api/boms/{bid}/order", json={"codes": start}).status_code == 403
     assert lines() == new + [extra["item_code"]]
+
+
+def test_dashboard_and_export_scan_inventory_once(seeded, monkeypatch):
+    """Dashboard and full workbook export must compute inventory_rows only once per request."""
+    from app.services import boms, excel, inventory, reports
+
+    # Add a second BOM so per-BOM loops in export would fail if they re-scanned inventory.
+    ok(seeded.post("/api/boms", json={"name": "DEMO-B", "clone_from": seeded.demo_bom_id}))
+
+    calls = {"n": 0}
+    real = inventory.inventory_rows
+
+    def counted(*args, **kwargs):
+        calls["n"] += 1
+        return real(*args, **kwargs)
+
+    for mod in (inventory, reports, boms, excel):
+        monkeypatch.setattr(mod, "inventory_rows", counted)
+
+    ok(seeded.get("/api/dashboard"))
+    assert calls["n"] == 1
+
+    calls["n"] = 0
+    r = seeded.get("/api/export/xlsx")
+    assert r.status_code == 200
+    assert calls["n"] == 1

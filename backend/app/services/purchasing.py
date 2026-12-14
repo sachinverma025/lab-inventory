@@ -17,7 +17,7 @@ from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from ..errors import Conflict, DomainError, NotFound
 from ..models import PurchaseOrder, PurchaseOrderItem, Transaction, User, Vendor
@@ -193,7 +193,10 @@ def po_dict(po: PurchaseOrder, with_lines: bool = True) -> dict[str, Any]:
 
 
 def list_pos(db: Session, status: str = "") -> list[dict[str, Any]]:
-    q = select(PurchaseOrder).order_by(PurchaseOrder.id.desc())
+    q = select(PurchaseOrder).options(
+        joinedload(PurchaseOrder.vendor),
+        selectinload(PurchaseOrder.lines).joinedload(PurchaseOrderItem.item),
+    ).order_by(PurchaseOrder.id.desc())
     status = clean(status).upper()
     if status == "OPEN":
         q = q.where(PurchaseOrder.status.in_(("DRAFT", "ORDERED", "PARTIAL")))

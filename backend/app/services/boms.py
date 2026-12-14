@@ -33,17 +33,34 @@ def _validate_name(name: str) -> str:
     return name
 
 
-def bom_detail(db: Session, bom: Bom, inv: dict[int, dict[str, Any]] | None = None) -> dict[str, Any]:
+def _all_bom_lines(db: Session) -> dict[int, list[tuple[BomItem, Item]]]:
+    grouped: dict[int, list[tuple[BomItem, Item]]] = {}
+    for line, item in db.execute(
+        select(BomItem, Item)
+        .join(Item, Item.id == BomItem.item_id)
+        .order_by(BomItem.sort_order, Item.sort_order, Item.created_at, Item.item_code)
+    ).all():
+        grouped.setdefault(line.bom_id, []).append((line, item))
+    return grouped
+
+
+def bom_detail(
+    db: Session,
+    bom: Bom,
+    inv: dict[int, dict[str, Any]] | None = None,
+    lines: list[tuple[BomItem, Item]] | None = None,
+) -> dict[str, Any]:
     """BOM with every component's live stock, shortage and 'can make' count."""
     if inv is None:
         inv = {r["id"]: r for r in inventory_rows(db)}
     planned = int(bom.planned_qty or 0)
-    lines = db.execute(
-        select(BomItem, Item)
-        .join(Item, Item.id == BomItem.item_id)
-        .where(BomItem.bom_id == bom.id)
-        .order_by(BomItem.sort_order, Item.sort_order, Item.created_at, Item.item_code)
-    ).all()
+    if lines is None:
+        lines = db.execute(
+            select(BomItem, Item)
+            .join(Item, Item.id == BomItem.item_id)
+            .where(BomItem.bom_id == bom.id)
+            .order_by(BomItem.sort_order, Item.sort_order, Item.created_at, Item.item_code)
+        ).all()
 
     items: list[dict[str, Any]] = []
     # Retired parts used to be silently skipped here, so a build didn't deduct
@@ -127,11 +144,19 @@ def _bom_status(retired: list, items: list, items_short: int, max_can_make: int 
     return "READY TO BUILD"
 
 
-def list_boms(db: Session) -> list[dict[str, Any]]:
-    inv = {r["id"]: r for r in inventory_rows(db)}
+def all_bom_details(db: Session, inv: dict[int, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    if inv is None:
+        inv = {r["id"]: r for r in inventory_rows(db)}
+    lines_by_bom = _all_bom_lines(db)
+    return [
+        bom_detail(db, bom, inv, lines_by_bom.get(bom.id, []))
+        for bom in db.scalars(select(Bom).order_by(Bom.sort_order, Bom.id))
+    ]
+
+
+def list_boms(db: Session, inv: dict[int, dict[str, Any]] | None = None) -> list[dict[str, Any]]:
     out = []
-    for bom in db.scalars(select(Bom).order_by(Bom.sort_order, Bom.id)):
-        d = bom_detail(db, bom, inv)
+    for d in all_bom_details(db, inv):
         d.pop("items")
         out.append(d)
     return out

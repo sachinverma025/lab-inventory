@@ -21,9 +21,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from ..errors import DomainError
-from ..models import Category, Item, Transaction, User
+from ..models import Bom, Category, Item, Transaction, User
 from . import audit, settings_service
-from .boms import bom_detail, create_bom, find_bom_by_name, list_boms, shortage_list
+from .boms import all_bom_details, create_bom, find_bom_by_name, shortage_list
 from .common import CATEGORY_RE, D, clean, format_dmy, normalize_date
 from .inventory import coding_system, create_item, inventory_rows, update_item
 from .purchasing import list_pos, list_vendors
@@ -66,10 +66,19 @@ def _looks_numeric(s: str) -> bool:
 # --------------------------------------------------------------------------- export
 
 
-def _inventory_table(db: Session) -> list[list[Any]]:
-    boms = [b["name"] for b in list_boms(db)]
+def _inventory_table(
+    db: Session,
+    items: list[dict[str, Any]] | None = None,
+    bom_names: list[str] | None = None,
+) -> list[list[Any]]:
+    boms = (
+        list(db.scalars(select(Bom.name).order_by(Bom.sort_order, Bom.id)))
+        if bom_names is None
+        else bom_names
+    )
+    items = inventory_rows(db) if items is None else items
     rows: list[list[Any]] = [INVENTORY_HEADERS + [f"Qty per {b}" for b in boms] + ["Used In", "Total Required", "Shortage (to buy)"]]
-    for r in inventory_rows(db):
+    for r in items:
         rows.append(
             [
                 r["item_code"], r["item_name"], r["category_name"], r["mfr_part_no"], r["unit"], r["opening_stock"],
@@ -100,9 +109,9 @@ def _tx_table(db: Session) -> list[list[Any]]:
     return rows
 
 
-def _shortage_table(db: Session) -> list[list[Any]]:
+def _shortage_table(db: Session, items: list[dict[str, Any]] | None = None) -> list[list[Any]]:
     rows: list[list[Any]] = [SHORTAGE_HEADERS]
-    for r in shortage_list(db):
+    for r in shortage_list(db, items):
         rows.append(
             [r["sr"], r["item_code"], r["item_name"], r["category_name"], r["unit"], r["current_stock"],
              r["total_required"], r["shortage"], r["used_in"], r["unit_price"], r["est_cost"],
@@ -140,7 +149,10 @@ def _xlsx_value(v: Any) -> Any:
 def export_workbook(db: Session) -> bytes:
     wb = Workbook()
     wb.remove(wb.active)
-    d = dashboard(db)
+    items = inventory_rows(db)
+    inv_by_id = {r["id"]: r for r in items}
+    d = dashboard(db, items=items)
+    bom_details = all_bom_details(db, inv=inv_by_id)
     cur = settings_service.get(db, "currency_symbol")
     _write_sheet(
         wb,
@@ -161,11 +173,9 @@ def export_workbook(db: Session) -> bytes:
             ["Open POs", d["open_pos"]],
         ],
     )
-    _write_sheet(wb, "Inventory", _inventory_table(db))
-    from ..models import Bom
+    _write_sheet(wb, "Inventory", _inventory_table(db, items=items, bom_names=[b["name"] for b in bom_details]))
 
-    for bom in db.scalars(select(Bom).order_by(Bom.sort_order, Bom.id)):
-        det = bom_detail(db, bom)
+    for det in bom_details:
         rows: list[list[Any]] = [
             ["Sr", "Item Code", "Item Name", "Unit", "Qty per Unit", f"Required for {det['planned_qty']}",
              "Current Stock", "Shortage", "Can Make", "Status", "Lab Location"]
@@ -173,8 +183,8 @@ def export_workbook(db: Session) -> bytes:
         for it in det["items"]:
             rows.append([it["sr"], it["item_code"], it["item_name"], it["unit"], it["qty_per_unit"], it["required_total"],
                          it["current_stock"], it["shortage"], it["can_make"], it["status"], it["lab_location"]])
-        _write_sheet(wb, f"BOM - {bom.name}"[:31], rows)
-    _write_sheet(wb, "Shortage List", _shortage_table(db))
+        _write_sheet(wb, f"BOM - {det['name']}"[:31], rows)
+    _write_sheet(wb, "Shortage List", _shortage_table(db, items=items))
     _write_sheet(wb, "Transactions", _tx_table(db))
 
     coding = coding_system(db)

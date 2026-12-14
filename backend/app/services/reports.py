@@ -12,8 +12,9 @@ from .purchasing import open_po_count, pending_qty_by_item
 from .transactions import recent, tx_stats
 
 
-def dashboard(db: Session) -> dict[str, Any]:
-    items = inventory_rows(db)
+def dashboard(db: Session, items: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+    items = inventory_rows(db) if items is None else items
+    inv_by_id = {r["id"]: r for r in items}
     stats = tx_stats(db)
     alerts = [r for r in items if r["stock_status"] in ("OUT OF STOCK", "LOW STOCK")]
     # Out of stock first, then the lowest stock.
@@ -33,7 +34,7 @@ def dashboard(db: Session) -> dict[str, Any]:
         "items_to_buy": len(to_buy),
         "shortage_cost": round(sum(r["est_cost"] for r in to_buy), 2),
         "open_pos": open_po_count(db),
-        "crpa_status": list_boms(db),
+        "crpa_status": list_boms(db, inv=inv_by_id),
         "recent_transactions": recent(db, 12),
         "alerts": [
             {

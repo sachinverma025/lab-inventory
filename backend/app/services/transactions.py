@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, or_, select, update
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from ..errors import DomainError, NotFound
 from ..models import Item, PurchaseOrder, PurchaseOrderItem, Transaction, User, Vendor
@@ -153,7 +153,12 @@ def list_transactions(db: Session, filters: dict[str, Any]) -> dict[str, Any]:
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     limit = max(1, min(int(filters.get("limit") or 100), 1000))
     offset = max(0, int(filters.get("offset") or 0))
-    rows = db.scalars(q.order_by(Transaction.tx_date.desc(), Transaction.id.desc()).limit(limit).offset(offset)).all()
+    rows = db.scalars(
+        q.options(joinedload(Transaction.item))
+        .order_by(Transaction.tx_date.desc(), Transaction.id.desc())
+        .limit(limit)
+        .offset(offset)
+    ).all()
     return {"total": int(total), "limit": limit, "offset": offset, "rows": [tx_dict(t) for t in rows]}
 
 
@@ -190,7 +195,12 @@ def delete_transaction(db: Session, user: User | None, tx_id: int) -> dict[str, 
 
 
 def recent(db: Session, limit: int = 12) -> list[dict[str, Any]]:
-    rows = db.scalars(select(Transaction).order_by(Transaction.tx_date.desc(), Transaction.id.desc()).limit(limit)).all()
+    rows = db.scalars(
+        select(Transaction)
+        .options(joinedload(Transaction.item))
+        .order_by(Transaction.tx_date.desc(), Transaction.id.desc())
+        .limit(limit)
+    ).all()
     return [tx_dict(t) for t in rows]
 
 
