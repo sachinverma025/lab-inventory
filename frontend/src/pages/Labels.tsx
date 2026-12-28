@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Printer } from "lucide-react";
@@ -9,11 +9,84 @@ import { cx } from "../lib/format";
 import { Button, Card, Checkbox, Input, Select, Spinner } from "../components/ui";
 import { QR, itemUrl } from "../components/QR";
 
-type Layout = "a4" | "thermal";
+type PresetId = "a4-3x8" | "a4-2x5" | "a4-3x7" | "a4-4x10" | "a4-custom" | "thermal";
+
+interface LabelSize {
+  widthMm: number;
+  heightMm: number;
+  gapMm: number;
+  marginMm: number;
+}
+
+const PRESETS: { id: PresetId; label: string; size: LabelSize }[] = [
+  { id: "a4-3x8", label: "A4 Sticker Sheet 3×8 (70×37 mm)", size: { widthMm: 70, heightMm: 37, gapMm: 0, marginMm: 0 } },
+  { id: "a4-3x7", label: "A4 Medium Cut (60×35 mm)", size: { widthMm: 60, heightMm: 35, gapMm: 3, marginMm: 8 } },
+  { id: "a4-2x5", label: "A4 Large Bin (92×50 mm)", size: { widthMm: 92, heightMm: 50, gapMm: 4, marginMm: 8 } },
+  { id: "a4-4x10", label: "A4 Compact (45×25 mm)", size: { widthMm: 45, heightMm: 25, gapMm: 3, marginMm: 8 } },
+  { id: "a4-custom", label: "A4 Custom Size (mm)", size: { widthMm: 60, heightMm: 35, gapMm: 3, marginMm: 8 } },
+  { id: "thermal", label: "Thermal Roll (50×25 mm)", size: { widthMm: 50, heightMm: 25, gapMm: 0, marginMm: 0 } },
+];
+
+const PREFS_KEY = "labinv-label-prefs";
+
+interface SavedPrefs {
+  preset: PresetId;
+  custom: LabelSize;
+  showLocation: boolean;
+  showDetails: boolean;
+  showBorder: boolean;
+}
+
+function loadPrefs(): SavedPrefs {
+  const fallback: SavedPrefs = {
+    preset: "a4-3x8",
+    custom: { widthMm: 60, heightMm: 35, gapMm: 3, marginMm: 8 },
+    showLocation: true,
+    showDetails: true,
+    showBorder: true,
+  };
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return fallback;
+    const p = JSON.parse(raw) as Partial<SavedPrefs>;
+    const validPreset = PRESETS.some((x) => x.id === p.preset) ? (p.preset as PresetId) : fallback.preset;
+    return {
+      preset: validPreset,
+      custom: {
+        widthMm: clamp(Number(p.custom?.widthMm) || 60, 20, 200),
+        heightMm: clamp(Number(p.custom?.heightMm) || 35, 14, 280),
+        gapMm: clamp(Number(p.custom?.gapMm ?? 3), 0, 20),
+        marginMm: clamp(Number(p.custom?.marginMm ?? 8), 0, 25),
+      },
+      showLocation: p.showLocation ?? true,
+      showDetails: p.showDetails ?? true,
+      showBorder: p.showBorder ?? true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function mmInput(raw: string, min: number, max: number, fallback: number): number {
+  const n = Number(raw);
+  return raw.trim() === "" || !Number.isFinite(n) ? fallback : clamp(n, min, max);
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, Number.isFinite(v) ? v : min));
+}
+
+function a4GridInfo(s: LabelSize) {
+  const usableW = Math.max(20, 210 - s.marginMm * 2);
+  const usableH = Math.max(14, 297 - s.marginMm * 2);
+  const cols = Math.max(1, Math.floor((usableW + s.gapMm) / (s.widthMm + s.gapMm)));
+  const rows = Math.max(1, Math.floor((usableH + s.gapMm) / (s.heightMm + s.gapMm)));
+  return { cols, rows, perPage: cols * rows };
+}
 
 /**
  * Printable bin / box labels with QR codes that open the item in the app.
- * Combines the old app's quick BOM pickers & chip grid with QR labels and exact mm print sizing.
+ * Supports A4 preset sheets, custom mm dimensions for A4 printing, and thermal labels.
  */
 export function LabelsPage() {
   const [params] = useSearchParams();
@@ -22,15 +95,41 @@ export function LabelsPage() {
   const { data: settings } = useSettings();
   const { data: boms = [] } = useQuery({ queryKey: ["boms"], queryFn: () => api.get<Bom[]>("/boms") });
 
-  const [layout, setLayout] = useState<Layout>("a4");
+  const initial = useMemo(() => loadPrefs(), []);
+  const [preset, setPreset] = useState<PresetId>(initial.preset);
+  const [custom, setCustom] = useState<LabelSize>(initial.custom);
+  const [draft, setDraft] = useState(() => ({
+    widthMm: String(initial.custom.widthMm),
+    heightMm: String(initial.custom.heightMm),
+    gapMm: String(initial.custom.gapMm),
+    marginMm: String(initial.custom.marginMm),
+  }));
   const [cat, setCat] = useState("");
   const [search, setSearch] = useState("");
   const [copies, setCopies] = useState(1);
-  const [showLocation, setShowLocation] = useState(true);
-  const [showDetails, setShowDetails] = useState(true);
+  const [showLocation, setShowLocation] = useState(initial.showLocation);
+  const [showDetails, setShowDetails] = useState(initial.showDetails);
+  const [showBorder, setShowBorder] = useState(initial.showBorder);
 
-  const preset = params.get("codes")?.split(",").filter(Boolean);
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(preset ?? []));
+  useEffect(() => {
+    try {
+      const payload: SavedPrefs = { preset, custom, showLocation, showDetails, showBorder };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(payload));
+    } catch {
+      /* ignore private mode */
+    }
+  }, [preset, custom, showLocation, showDetails, showBorder]);
+
+  const activeSize: LabelSize = useMemo(() => {
+    if (preset === "a4-custom") return custom;
+    return PRESETS.find((p) => p.id === preset)?.size ?? PRESETS[0].size;
+  }, [preset, custom]);
+
+  const isThermal = preset === "thermal";
+  const a4Grid = useMemo(() => a4GridInfo(activeSize), [activeSize]);
+
+  const presetCodes = params.get("codes")?.split(",").filter(Boolean);
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(presetCodes ?? []));
 
   const filtered = useMemo(() => {
     const t = search.toLowerCase();
@@ -47,7 +146,29 @@ export function LabelsPage() {
       return n;
     });
 
+  const setCustomField = (key: keyof LabelSize, raw: string, min: number, max: number) => {
+    setDraft((d) => ({ ...d, [key]: raw }));
+    const n = Number(raw);
+    if (raw.trim() !== "" && Number.isFinite(n) && n >= min && n <= max) {
+      setCustom((prev) => ({ ...prev, [key]: n }));
+    }
+  };
+
+  const commitCustomField = (key: keyof LabelSize, min: number, max: number) => {
+    const val = mmInput(draft[key], min, max, custom[key]);
+    setCustom((prev) => ({ ...prev, [key]: val }));
+    setDraft((d) => ({ ...d, [key]: String(val) }));
+  };
+
+  const applyQuickSize = (w: number, h: number) => {
+    setCustom((prev) => ({ ...prev, widthMm: w, heightMm: h }));
+    setDraft((d) => ({ ...d, widthMm: String(w), heightMm: String(h) }));
+  };
+
   if (isLoading) return <Spinner />;
+
+  // Effective A4 vertical page margin (0.5mm when 0mm chosen so 296mm 3x8 grid fits on 1 A4 page).
+  const pageMargin = preset === "a4-3x8" ? "0.5mm 0" : `${activeSize.marginMm}mm`;
 
   return (
     <>
@@ -72,15 +193,97 @@ export function LabelsPage() {
             </Button>
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
-              <Select value={layout} onChange={(e) => setLayout(e.target.value as Layout)} className="w-auto">
-                <option value="a4">A4 3-Column Sticker Grid</option>
-                <option value="thermal">Thermal Bin Labels (50×25mm)</option>
+              <Select value={preset} onChange={(e) => setPreset(e.target.value as PresetId)} className="w-auto" aria-label="Label size preset">
+                {PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
               </Select>
               <Button variant="primary" icon={<Printer className="h-3.5 w-3.5" />} disabled={!toPrint.length} onClick={() => window.print()}>
                 Print {toPrint.length} Label(s)
               </Button>
             </div>
           </div>
+
+          {preset === "a4-custom" && (
+            <div className="mb-3 flex flex-wrap items-end gap-3 rounded-[8px] border border-[var(--border)] bg-[var(--surface-2)] p-2.5">
+              <label className="flex flex-col gap-1 text-[11.5px] text-[var(--muted)]">
+                Width (mm)
+                <Input
+                  type="number"
+                  min={20}
+                  max={200}
+                  step={1}
+                  value={draft.widthMm}
+                  onChange={(e) => setCustomField("widthMm", e.target.value, 20, 200)}
+                  onBlur={() => commitCustomField("widthMm", 20, 200)}
+                  className="w-20"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11.5px] text-[var(--muted)]">
+                Height (mm)
+                <Input
+                  type="number"
+                  min={14}
+                  max={280}
+                  step={1}
+                  value={draft.heightMm}
+                  onChange={(e) => setCustomField("heightMm", e.target.value, 14, 280)}
+                  onBlur={() => commitCustomField("heightMm", 14, 280)}
+                  className="w-20"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11.5px] text-[var(--muted)]">
+                Gap (mm)
+                <Input
+                  type="number"
+                  min={0}
+                  max={20}
+                  step={1}
+                  value={draft.gapMm}
+                  onChange={(e) => setCustomField("gapMm", e.target.value, 0, 20)}
+                  onBlur={() => commitCustomField("gapMm", 0, 20)}
+                  className="w-20"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11.5px] text-[var(--muted)]">
+                A4 Margin (mm)
+                <Input
+                  type="number"
+                  min={0}
+                  max={25}
+                  step={1}
+                  value={draft.marginMm}
+                  onChange={(e) => setCustomField("marginMm", e.target.value, 0, 25)}
+                  onBlur={() => commitCustomField("marginMm", 0, 25)}
+                  className="w-20"
+                />
+              </label>
+              <div className="flex flex-wrap items-center gap-1.5 pb-1 text-[12px] text-[var(--muted)]">
+                <span>
+                  Fits <strong className="text-[var(--text)]">{a4Grid.cols} × {a4Grid.rows} = {a4Grid.perPage}</strong> labels / A4 page
+                </span>
+                <div className="flex gap-1">
+                  {[
+                    { name: "40×20", w: 40, h: 20 },
+                    { name: "50×25", w: 50, h: 25 },
+                    { name: "70×37", w: 70, h: 37 },
+                    { name: "95×50", w: 95, h: 50 },
+                  ].map((q) => (
+                    <button
+                      key={q.name}
+                      type="button"
+                      onClick={() => applyQuickSize(q.w, q.h)}
+                      className="rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--text)] hover:border-[var(--primary)]"
+                    >
+                      {q.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
 
           <div className="mb-3 flex flex-wrap items-center gap-2.5">
             <Input placeholder="Filter items…" value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-[220px]" />
@@ -104,7 +307,8 @@ export function LabelsPage() {
               />
             </label>
             <Checkbox label="Show location" checked={showLocation} onChange={setShowLocation} />
-            <Checkbox label="Show details (A4)" checked={showDetails} onChange={setShowDetails} />
+            <Checkbox label="Show details" checked={showDetails} onChange={setShowDetails} />
+            {!isThermal && <Checkbox label="Cut borders" checked={showBorder} onChange={setShowBorder} />}
           </div>
 
           <div className="flex max-h-[170px] flex-wrap gap-1.5 overflow-auto rounded-[8px] border border-[var(--border)] p-2">
@@ -121,20 +325,32 @@ export function LabelsPage() {
           </div>
         </Card>
 
-        <Card title={`Label Preview (${toPrint.length} label${toPrint.length === 1 ? "" : "s"})`}>
+        <Card
+          title={`Label Preview (${toPrint.length} label${toPrint.length === 1 ? "" : "s"})`}
+          subtitle={
+            isThermal
+              ? "50 × 25 mm thermal roll"
+              : `${activeSize.widthMm} × ${activeSize.heightMm} mm · ${a4Grid.cols} × ${a4Grid.rows} (${a4Grid.perPage} per A4 sheet)`
+          }
+        >
           {!toPrint.length ? (
             <div className="py-6 text-center text-[13px] text-[var(--muted)]">
               Select items or click a BOM button above to preview printable bin labels.
             </div>
           ) : (
-            <div
-              className={cx(
-                "grid gap-3",
-                layout === "thermal" ? "grid-cols-[repeat(auto-fill,minmax(230px,240px))]" : "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
-              )}
-            >
+            <div className="flex flex-wrap gap-3">
               {toPrint.slice(0, 48).map((i, idx) => (
-                <LabelCard key={idx} item={i} showLocation={showLocation} showDetails={showDetails} footer={settings?.label_footer} layout={layout} preview />
+                <LabelCard
+                  key={idx}
+                  item={i}
+                  size={activeSize}
+                  showLocation={showLocation}
+                  showDetails={showDetails}
+                  showBorder={showBorder}
+                  footer={settings?.label_footer}
+                  isThermal={isThermal}
+                  preview
+                />
               ))}
             </div>
           )}
@@ -143,10 +359,30 @@ export function LabelsPage() {
 
       {/* Print-only output sized in exact mm */}
       <div className="hidden print:block">
-        <style>{layout === "a4" ? "@page { size: A4; margin: 10mm 0 }" : "@page { size: 50mm 25mm; margin: 0 }"}</style>
-        <div className={cx(layout === "a4" && "grid grid-cols-3 justify-items-center gap-y-0")}>
+        <style>{isThermal ? "@page { size: 50mm 25mm; margin: 0 }" : `@page { size: A4 portrait; margin: ${pageMargin} }`}</style>
+        <div
+          style={
+            isThermal
+              ? undefined
+              : {
+                  display: "grid",
+                  gridTemplateColumns: `repeat(${a4Grid.cols}, ${activeSize.widthMm}mm)`,
+                  gap: `${activeSize.gapMm}mm`,
+                  justifyContent: "center",
+                }
+          }
+        >
           {toPrint.map((i, idx) => (
-            <LabelCard key={idx} item={i} showLocation={showLocation} showDetails={showDetails} footer={settings?.label_footer} layout={layout} />
+            <LabelCard
+              key={idx}
+              item={i}
+              size={activeSize}
+              showLocation={showLocation}
+              showDetails={showDetails}
+              showBorder={showBorder}
+              footer={settings?.label_footer}
+              isThermal={isThermal}
+            />
           ))}
         </div>
       </div>
@@ -156,60 +392,89 @@ export function LabelsPage() {
 
 function LabelCard({
   item,
+  size,
   showLocation,
   showDetails,
+  showBorder,
   footer,
-  layout,
+  isThermal,
   preview,
 }: {
   item: Item;
+  size: LabelSize;
   showLocation: boolean;
   showDetails: boolean;
+  showBorder: boolean;
   footer?: string;
-  layout: Layout;
+  isThermal: boolean;
   preview?: boolean;
 }) {
-  const a4 = layout === "a4";
-  const details = a4 && showDetails;
+  const scale = clamp(Math.min(size.widthMm / 70, size.heightMm / 37), 0.52, 1.75);
+  const padMm = isThermal ? 1.5 : clamp(2.6 * scale, 1.2, 4.5);
+  const qrMm = clamp(Math.min(size.heightMm - padMm * 2, size.widthMm * 0.34), 10, 42);
+  const pxPerMm = 3.78;
+
+  const details = !isThermal && showDetails && size.heightMm >= 22;
+  const compact = size.heightMm < 22;
+
   return (
     <div
       className={cx(
-        "flex items-center gap-2.5 overflow-hidden rounded-[8px] border-[1.5px] border-dashed border-[#94a3b8] bg-white text-[#0f172a] print:rounded-none print:border print:border-[#334155]",
-        preview ? "p-2.5" : "",
-      )}
-      style={
+        "box-border flex items-center overflow-hidden rounded-[8px] bg-white text-[#0f172a] print:rounded-none",
         preview
-          ? undefined
-          : a4
-            ? { width: "70mm", height: "37mm", padding: "3mm", breakInside: "avoid" }
-            : { width: "50mm", height: "25mm", padding: "1.5mm", breakAfter: "page" }
-      }
+          ? "max-w-full border-[1.5px] border-dashed border-[#94a3b8]"
+          : showBorder
+            ? "border border-[#334155]"
+            : "border-0",
+      )}
+      style={{
+        width: preview ? `${Math.round(size.widthMm * pxPerMm)}px` : `${size.widthMm}mm`,
+        height: preview ? undefined : `${size.heightMm}mm`,
+        aspectRatio: preview ? `${size.widthMm} / ${size.heightMm}` : undefined,
+        padding: preview ? `${Math.round(padMm * pxPerMm)}px` : `${padMm}mm`,
+        gap: preview ? `${Math.round(padMm * pxPerMm)}px` : `${Math.max(1.5, padMm)}mm`,
+        ...(preview ? {} : isThermal ? { breakAfter: "page" } : { breakInside: "avoid", pageBreakInside: "avoid" }),
+      }}
     >
-      <QR text={itemUrl(item.item_code)} size={preview ? (a4 ? 64 : 52) : a4 ? 100 : 80} className="shrink-0" />
+      <QR
+        text={itemUrl(item.item_code)}
+        size={Math.round(qrMm * 4)}
+        className="shrink-0"
+        style={{
+          width: preview ? `${Math.round(qrMm * pxPerMm)}px` : `${qrMm}mm`,
+          height: preview ? `${Math.round(qrMm * pxPerMm)}px` : `${qrMm}mm`,
+        }}
+      />
       <div className="min-w-0 flex-1 leading-tight">
-        <div className="font-mono font-extrabold text-[#0f172a]" style={{ fontSize: preview ? "13.5px" : a4 ? "11pt" : "8pt" }}>
+        <div
+          className="truncate font-mono font-extrabold text-[#0f172a]"
+          style={{ fontSize: `${(isThermal ? 8 : 10.8 * scale).toFixed(1)}pt` }}
+        >
           {item.item_code}
         </div>
-        <div className="mt-0.5 line-clamp-2 font-semibold" style={{ fontSize: preview ? "11.5px" : a4 ? "8pt" : "6pt" }}>
+        <div
+          className={cx("mt-0.5 font-semibold", compact ? "truncate" : "line-clamp-2")}
+          style={{ fontSize: `${(isThermal ? 6 : 7.8 * scale).toFixed(1)}pt` }}
+        >
           {item.item_name}
         </div>
         {details && (
-          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: preview ? "10.5px" : "6.5pt" }}>
+          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: `${(6.3 * scale).toFixed(1)}pt` }}>
             {[item.category_name || item.category_code, item.unit, item.mfr_part_no && `Mfr: ${item.mfr_part_no}`].filter(Boolean).join(" · ")}
           </div>
         )}
         {details && item.used_in && item.used_in !== "-" && (
-          <div className="truncate text-[#475569]" style={{ fontSize: preview ? "10.5px" : "6.5pt" }}>
+          <div className="truncate text-[#475569]" style={{ fontSize: `${(6.3 * scale).toFixed(1)}pt` }}>
             BOM: {item.used_in}
           </div>
         )}
         {showLocation && item.lab_location && (
-          <div className="mt-0.5 text-[#475569]" style={{ fontSize: preview ? "10.5px" : a4 ? "7pt" : "5.5pt" }}>
+          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: `${(isThermal ? 5.5 : 6.8 * scale).toFixed(1)}pt` }}>
             Loc: <strong>{item.lab_location}</strong>
           </div>
         )}
-        {footer && (
-          <div className="mt-0.5 text-[#64748b]" style={{ fontSize: preview ? "9.5px" : a4 ? "6pt" : "5pt" }}>
+        {footer && !compact && (
+          <div className="mt-0.5 truncate text-[#64748b]" style={{ fontSize: `${(isThermal ? 5 : 5.8 * scale).toFixed(1)}pt` }}>
             {footer}
           </div>
         )}

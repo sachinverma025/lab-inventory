@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import QRCode from "qrcode";
 
 /**
@@ -10,7 +10,7 @@ export function itemUrl(code: string) {
   return `${window.location.origin}/items/${encodeURIComponent(code)}`;
 }
 
-export function QR({ text, size = 128, className }: { text: string; size?: number; className?: string }) {
+export function QR({ text, size = 128, className, style }: { text: string; size?: number; className?: string; style?: CSSProperties }) {
   const [src, setSrc] = useState("");
   useEffect(() => {
     let alive = true;
@@ -19,5 +19,5 @@ export function QR({ text, size = 128, className }: { text: string; size?: numbe
       alive = false;
     };
   }, [text, size]);
-  return src ? <img src={src} width={size} height={size} alt={`QR code for ${text}`} className={className} /> : <div style={{ width: size, height: size }} />;
+  return src ? <img src={src} width={size} height={size} alt={`QR code for ${text}`} className={className} style={style} /> : <div style={{ width: size, height: size, ...style }} />;
 }
