@@ -32,6 +32,7 @@ const PREFS_KEY = "labinv-label-prefs";
 interface SavedPrefs {
   preset: PresetId;
   custom: LabelSize;
+  textScale: number;
   showLocation: boolean;
   showDetails: boolean;
   showBorder: boolean;
@@ -41,6 +42,7 @@ function loadPrefs(): SavedPrefs {
   const fallback: SavedPrefs = {
     preset: "a4-3x8",
     custom: { widthMm: 60, heightMm: 35, gapMm: 3, marginMm: 8 },
+    textScale: 100,
     showLocation: true,
     showDetails: true,
     showBorder: true,
@@ -58,6 +60,7 @@ function loadPrefs(): SavedPrefs {
         gapMm: clamp(Number(p.custom?.gapMm ?? 3), 0, 20),
         marginMm: clamp(Number(p.custom?.marginMm ?? 8), 0, 25),
       },
+      textScale: clamp(Number(p.textScale) || 100, 60, 160),
       showLocation: p.showLocation ?? true,
       showDetails: p.showDetails ?? true,
       showBorder: p.showBorder ?? true,
@@ -107,18 +110,19 @@ export function LabelsPage() {
   const [cat, setCat] = useState("");
   const [search, setSearch] = useState("");
   const [copies, setCopies] = useState(1);
+  const [textScale, setTextScale] = useState(initial.textScale);
   const [showLocation, setShowLocation] = useState(initial.showLocation);
   const [showDetails, setShowDetails] = useState(initial.showDetails);
   const [showBorder, setShowBorder] = useState(initial.showBorder);
 
   useEffect(() => {
     try {
-      const payload: SavedPrefs = { preset, custom, showLocation, showDetails, showBorder };
+      const payload: SavedPrefs = { preset, custom, textScale, showLocation, showDetails, showBorder };
       localStorage.setItem(PREFS_KEY, JSON.stringify(payload));
     } catch {
       /* ignore private mode */
     }
-  }, [preset, custom, showLocation, showDetails, showBorder]);
+  }, [preset, custom, textScale, showLocation, showDetails, showBorder]);
 
   const activeSize: LabelSize = useMemo(() => {
     if (preset === "a4-custom") return custom;
@@ -306,6 +310,47 @@ export function LabelsPage() {
                 className="w-16"
               />
             </label>
+            <div className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]">
+              <span>Text Size:</span>
+              <button
+                type="button"
+                onClick={() => setTextScale((s) => clamp(s - 10, 60, 160))}
+                disabled={textScale <= 60}
+                title="Smaller text"
+                aria-label="Decrease text size"
+                className="h-7 w-7 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] font-bold text-[var(--text)] hover:border-[var(--primary)] disabled:opacity-40"
+              >
+                −
+              </button>
+              <input
+                type="range"
+                min={60}
+                max={160}
+                step={5}
+                value={textScale}
+                onChange={(e) => setTextScale(Number(e.target.value))}
+                aria-label="Sticker text size"
+                className="w-20 accent-[var(--primary)]"
+              />
+              <button
+                type="button"
+                onClick={() => setTextScale((s) => clamp(s + 10, 60, 160))}
+                disabled={textScale >= 160}
+                title="Larger text"
+                aria-label="Increase text size"
+                className="h-7 w-7 rounded-[6px] border border-[var(--border)] bg-[var(--surface)] font-bold text-[var(--text)] hover:border-[var(--primary)] disabled:opacity-40"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => setTextScale(100)}
+                title="Reset text size to 100%"
+                className="min-w-[3.2rem] rounded-[6px] border border-[var(--border)] bg-[var(--surface-2)] px-1.5 py-1 text-center font-mono text-[11.5px] font-semibold text-[var(--text)] hover:border-[var(--primary)]"
+              >
+                {textScale}%
+              </button>
+            </div>
             <Checkbox label="Show location" checked={showLocation} onChange={setShowLocation} />
             <Checkbox label="Show details" checked={showDetails} onChange={setShowDetails} />
             {!isThermal && <Checkbox label="Cut borders" checked={showBorder} onChange={setShowBorder} />}
@@ -344,6 +389,7 @@ export function LabelsPage() {
                   key={idx}
                   item={i}
                   size={activeSize}
+                  textScale={textScale}
                   showLocation={showLocation}
                   showDetails={showDetails}
                   showBorder={showBorder}
@@ -377,6 +423,7 @@ export function LabelsPage() {
               key={idx}
               item={i}
               size={activeSize}
+              textScale={textScale}
               showLocation={showLocation}
               showDetails={showDetails}
               showBorder={showBorder}
@@ -393,6 +440,7 @@ export function LabelsPage() {
 function LabelCard({
   item,
   size,
+  textScale,
   showLocation,
   showDetails,
   showBorder,
@@ -402,6 +450,7 @@ function LabelCard({
 }: {
   item: Item;
   size: LabelSize;
+  textScale: number;
   showLocation: boolean;
   showDetails: boolean;
   showBorder: boolean;
@@ -410,6 +459,7 @@ function LabelCard({
   preview?: boolean;
 }) {
   const scale = clamp(Math.min(size.widthMm / 70, size.heightMm / 37), 0.52, 1.75);
+  const tScale = textScale / 100;
   const padMm = isThermal ? 1.5 : clamp(2.6 * scale, 1.2, 4.5);
   const qrMm = clamp(Math.min(size.heightMm - padMm * 2, size.widthMm * 0.34), 10, 42);
   const pxPerMm = 3.78;
@@ -448,33 +498,33 @@ function LabelCard({
       <div className="min-w-0 flex-1 leading-tight">
         <div
           className="truncate font-mono font-extrabold text-[#0f172a]"
-          style={{ fontSize: `${(isThermal ? 8 : 10.8 * scale).toFixed(1)}pt` }}
+          style={{ fontSize: `${((isThermal ? 8 : 10.8 * scale) * tScale).toFixed(1)}pt` }}
         >
           {item.item_code}
         </div>
         <div
           className={cx("mt-0.5 font-semibold", compact ? "truncate" : "line-clamp-2")}
-          style={{ fontSize: `${(isThermal ? 6 : 7.8 * scale).toFixed(1)}pt` }}
+          style={{ fontSize: `${((isThermal ? 6 : 7.8 * scale) * tScale).toFixed(1)}pt` }}
         >
           {item.item_name}
         </div>
         {details && (
-          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: `${(6.3 * scale).toFixed(1)}pt` }}>
+          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: `${(6.3 * scale * tScale).toFixed(1)}pt` }}>
             {[item.category_name || item.category_code, item.unit, item.mfr_part_no && `Mfr: ${item.mfr_part_no}`].filter(Boolean).join(" · ")}
           </div>
         )}
         {details && item.used_in && item.used_in !== "-" && (
-          <div className="truncate text-[#475569]" style={{ fontSize: `${(6.3 * scale).toFixed(1)}pt` }}>
+          <div className="truncate text-[#475569]" style={{ fontSize: `${(6.3 * scale * tScale).toFixed(1)}pt` }}>
             BOM: {item.used_in}
           </div>
         )}
         {showLocation && item.lab_location && (
-          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: `${(isThermal ? 5.5 : 6.8 * scale).toFixed(1)}pt` }}>
+          <div className="mt-0.5 truncate text-[#475569]" style={{ fontSize: `${((isThermal ? 5.5 : 6.8 * scale) * tScale).toFixed(1)}pt` }}>
             Loc: <strong>{item.lab_location}</strong>
           </div>
         )}
         {footer && !compact && (
-          <div className="mt-0.5 truncate text-[#64748b]" style={{ fontSize: `${(isThermal ? 5 : 5.8 * scale).toFixed(1)}pt` }}>
+          <div className="mt-0.5 truncate text-[#64748b]" style={{ fontSize: `${((isThermal ? 5 : 5.8 * scale) * tScale).toFixed(1)}pt` }}>
             {footer}
           </div>
         )}
